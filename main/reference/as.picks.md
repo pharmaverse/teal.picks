@@ -131,7 +131,7 @@ teal_transform_filter(
 #>         ns <- NS(id)
 #>         picks_ui(ns("transformer"), picks = x, container = div)
 #>       }
-#> <environment: 0x55d82b1845b8>
+#> <environment: 0x5e982ab72308>
 #> 
 #> $server
 #> function (id, data) 
@@ -146,8 +146,8 @@ teal_transform_filter(
 #>     decorate_err_msg(assert_reactive(data_out), pre = sprintf("From: 'teal_transform_module()':\nA 'teal_transform_module' with \"%s\" label:", 
 #>         label), post = "Please make sure that this module returns a 'reactive` object containing 'teal_data' class of object.")
 #> }
-#> <bytecode: 0x55d82b18a3c0>
-#> <environment: 0x55d82b18d2a0>
+#> <bytecode: 0x5e982ab6c688>
+#> <environment: 0x5e982ab697a8>
 #> 
 #> attr(,"label")
 #> [1] "Filter"
@@ -172,7 +172,7 @@ teal_transform_filter(
 #>         ns <- NS(id)
 #>         picks_ui(ns("transformer"), picks = x, container = div)
 #>       }
-#> <environment: 0x55d8298bc9b8>
+#> <environment: 0x5e982ab20f00>
 #> 
 #> $server
 #> function (id, data) 
@@ -187,8 +187,8 @@ teal_transform_filter(
 #>     decorate_err_msg(assert_reactive(data_out), pre = sprintf("From: 'teal_transform_module()':\nA 'teal_transform_module' with \"%s\" label:", 
 #>         label), post = "Please make sure that this module returns a 'reactive` object containing 'teal_data' class of object.")
 #> }
-#> <bytecode: 0x55d82b18a3c0>
-#> <environment: 0x55d8275416f0>
+#> <bytecode: 0x5e982ab6c688>
+#> <environment: 0x5e982a104fd0>
 #> 
 #> attr(,"label")
 #> [1] "Filter"
