@@ -174,7 +174,7 @@ describe("ensure_picks_datasets", {
     expect_equal(pick$dataset, datasets("dataset"))
   })
   it("fills the dataset element when it receives a picks object", {
-    pick <- ensure_picks_datasets(dataset = datasets("else"), picks(variables(), check_dataset = FALSE))
+    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(variables(), check_dataset = FALSE))
     expect_s3_class(pick, "picks")
     expect_equal(pick$dataset, datasets("else"))
   })
