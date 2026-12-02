@@ -169,30 +169,28 @@ describe("ensure_picks_datasets", {
   })
 
   it("returns itself when it is already a pick object with dataset", {
-    pick <- ensure_picks_datasets(dataset = datasets("else"), picks(datasets("dataset"), variables()))
-    expect_s3_class(pick, "picks")
-    expect_equal(pick$dataset, datasets("dataset"))
+    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(pick, picks(datasets("dataset", "dataset"), variables(letters)))
   })
+
   it("fills the dataset element when it receives a picks object", {
-    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(variables(), check_dataset = FALSE))
-    expect_s3_class(pick, "picks")
-    expect_equal(pick$dataset, datasets("else"))
+    pick <- ensure_picks_datasets(datasets = datasets("else", "else"), picks(variables(letters), check_dataset = FALSE))
+    expect_equal(pick, picks(datasets("else", "else"), variables(letters)))
   })
+
   it("creates a pick object with dataset", {
-    pick <- ensure_picks_datasets(dataset = datasets("else"), datasets("dataset"))
-    expect_s3_class(pick, "picks")
-    expect_equal(pick$dataset, datasets("dataset"))
+    pick <- ensure_picks_datasets(datasets = datasets("else"), datasets("dataset"))
+    expect_equal(pick, picks(datasets("dataset")))
   })
 
   it("creates a pick object with dataset and variables", {
-    pick <- ensure_picks_datasets(dataset = datasets("else"), picks(datasets("dataset"), variables()))
-    expect_s3_class(pick, "picks")
-    expect_equal(pick$dataset, datasets("dataset"))
+    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(pick, picks(datasets("dataset", "dataset"), variables(letters)))
   })
 
   it("throws an error when arguments are not supported", {
     expect_error(
-      ensure_picks_datasets(dataset = datasets("else"), "unsupported_argument"),
+      ensure_picks_datasets(datasets = datasets("else"), "unsupported_argument"),
       "Assertion on 'x' failed"
     )
   })
