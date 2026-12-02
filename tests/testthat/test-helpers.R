@@ -169,23 +169,23 @@ describe("ensure_picks_datasets", {
   })
 
   it("returns itself when it is already a pick object with dataset", {
-    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
-    expect_equal(pick, picks(datasets("dataset", "dataset"), variables(letters)))
+    out <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(out, picks(datasets("dataset", "dataset"), variables(letters)))
   })
 
   it("fills the dataset element when it receives a picks object", {
-    pick <- ensure_picks_datasets(datasets = datasets("else", "else"), picks(variables(letters), check_dataset = FALSE))
-    expect_equal(pick, picks(datasets("else", "else"), variables(letters)))
+    out <- ensure_picks_datasets(datasets = datasets("else", "else"), picks(variables(letters), check_dataset = FALSE))
+    expect_equal(out, picks(datasets("else", "else"), variables(letters)))
   })
 
   it("creates a pick object with dataset", {
-    pick <- ensure_picks_datasets(datasets = datasets("else"), datasets("dataset"))
-    expect_equal(pick, picks(datasets("dataset")))
+    out <- ensure_picks_datasets(datasets = datasets("else"), datasets("dataset"))
+    expect_equal(out, picks(datasets("dataset")))
   })
 
   it("creates a pick object with dataset and variables", {
-    pick <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
-    expect_equal(pick, picks(datasets("dataset", "dataset"), variables(letters)))
+    out <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(out, picks(datasets("dataset", "dataset"), variables(letters)))
   })
 
   it("throws an error when arguments are not supported", {
