@@ -1,5 +1,9 @@
 # teal.picks 0.3.1.9002
 
+### Enhancements
+
+* `is_categorical()` gains `keep_factors` and `keep_characters` arguments to select only `factor` or only `character` columns, e.g. to exclude identifiers such as `USUBJID` while keeping single-value factors such as `AGEU` (#100).
+
 ### Miscellaneous
 
 * Use functions in `shinytest2` tests when creating an `AppDriver`.

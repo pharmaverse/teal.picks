@@ -5,24 +5,25 @@
 \alias{is_categorical}
 \title{\code{tidyselect} helpers}
 \usage{
-is_categorical(min.len, max.len)
+is_categorical(min.len, max.len, keep_factors = TRUE, keep_characters = TRUE)
 }
 \arguments{
 \item{min.len}{(\code{integer(1)}) minimal number of unique values}
 
 \item{max.len}{(\code{integer(1)}) maximal number of unique values}
+
+\item{keep_factors}{(\code{logical(1)}) whether to keep \code{factor} columns}
+
+\item{keep_characters}{(\code{logical(1)}) whether to keep \code{character} columns}
 }
 \value{
 A \code{tidyselector} that can be used directly in \code{choices} or \code{selected} of \code{variables()} in \code{picks()}.
 }
 \description{
-#' \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
+\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
 Predicate functions simplifying \code{picks} specification.
 }
 \examples{
-# select factor column but exclude foreign keys
-variables(choices = is_categorical(min.len = 2, max.len = 10))
-
 # Supports tidyselect helpers, e.g. to select all categorical variables with 2 to 10 unique values
 dplyr::select(iris, dplyr::where(is_categorical(2, 10)))
 
@@ -31,4 +32,11 @@ p <- picks(
   variables(is_categorical(2, 10))
 )
 resolver(data = list(mtcars = mtcars, iris = iris), x = p)
+
+# Keep only factors, e.g. to exclude identifiers stored as character (STUDYID, USUBJID)
+p <- picks(
+  datasets("ADSL", "ADSL"),
+  variables(is_categorical(keep_characters = FALSE))
+)
+resolver(data = list(ADSL = teal.data::rADSL), x = p)
 }
