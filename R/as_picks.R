@@ -257,7 +257,11 @@ teal_transform_filter <- function(x, label = "Filter") {
 }
 
 .choices_selected_to_variables <- function(x) {
-  x$choices <- as.character(x$choices)
-  if (!is.null(x$selected)) x$selected <- as.character(x$selected)
+  if (!inherits(x$choices, "delayed_data")) {
+    x$choices <- as.character(x$choices)
+  }
+  if (!is.null(x$selected) && !inherits(x$selected, "delayed_data")) {
+    x$selected <- as.character(x$selected)
+  }
   .select_spec_to_variables(x)
 }
