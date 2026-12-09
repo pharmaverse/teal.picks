@@ -1138,6 +1138,26 @@ describe("picks_srv resolves picks interactively", {
   it("changing date range in slider input updates picks_resolved")
 
   it("setting picks_resolved$selected outside of range adjust to the available range")
+
+  it("range in range input matching no data is kept without warning (#44)", {
+    test_picks <- picks(
+      datasets(choices = c(iris = "iris"), selected = "iris"),
+      variables(choices = c(Sepal.Length = "Sepal.Length"), selected = "Sepal.Length"),
+      values(ranged())
+    )
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = test_picks, data = shiny::reactive(list(iris = iris))),
+      expr = {
+        session$flushReact()
+        expect_no_warning({
+          session$setInputs(`values-range` = c(120, 169))
+          session$elapse(1001)
+        })
+        expect_identical(unclass(picks_resolved()$values$selected), c(120, 169))
+      }
+    )
+  })
 })
 
 describe("picks_ui creates different ui depending on choices length and attributes", {

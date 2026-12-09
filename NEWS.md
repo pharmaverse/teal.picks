@@ -1,5 +1,9 @@
 # teal.picks 0.3.1.9002
 
+### Bug fixes
+
+* A range selected in `values(ranged())` that matches no data is kept as a filter instead of being dropped (#44).
+
 ### Miscellaneous
 
 * Use functions in `shinytest2` tests when creating an `AppDriver`.

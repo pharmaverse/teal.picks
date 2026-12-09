@@ -123,7 +123,11 @@ determine.values <- function(x, data) {
 
   default_fns <- identical(deparse1(x$selected), deparse1(function(x) !is.na(x)))
   x$choices <- .determine_choices(x$choices, data = data) # .determine_* uses names
-  x$selected <- if (length(x$choices)) {
+  x$selected <- if (!length(x$choices)) {
+    NULL
+  } else if (is_ranged && is.atomic(x$selected) && length(x$selected) == 2L) {
+    x$selected
+  } else {
     .determine_selected(x$selected,
       data = stats::setNames(x$choices, x$choices),
       multiple = attr(x, "multiple"),
