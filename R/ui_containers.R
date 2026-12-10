@@ -8,6 +8,7 @@
 #' @param id (`character(1)`) shiny module's id
 #' @param label (`shiny.tag`) Label displayed on a badge.
 #' @param content (`shiny.tag`) Content of a drop-down.
+#' @return A `shiny.tag` object representing a drop-down badge component to display the options.
 #' @keywords internal
 badge_dropdown <- function(id, label, content) {
   ns <- shiny::NS(id)
@@ -17,7 +18,7 @@ badge_dropdown <- function(id, label, content) {
       htmltools::includeScript(system.file("badge-dropdown", "script.js", package = "teal.picks"))
     )),
     htmltools::tags$div(
-      class = "badge-dropdown-wrapper",
+      class = "badge-wrapper",
       htmltools::tags$span(
         id = ns("summary_badge"),
         class = "badge bg-primary rounded-pill badge-dropdown",
@@ -32,7 +33,7 @@ badge_dropdown <- function(id, label, content) {
         style = htmltools::css(
           visibility = "hidden",
           width = "0",
-          position = "absolute",
+          position = "fixed",
           background = "white",
           border = "1px solid #ccc",
           `border-radius` = "4px",
@@ -48,11 +49,10 @@ badge_dropdown <- function(id, label, content) {
   )
 }
 
-#' Create ui component for fixed ui picks without user selection
-#' @param id (`character(1)`) shiny module's id
-#' @param label (`shiny.tag`) Label displayed on the component
+#' Fixed badge
+#' @inheritParams badge_dropdown
+#' @return A `shiny.tag` object representing a fixed badge component to display the selected option.
 #' @keywords internal
-#' @noRd
 badge_fixed <- function(id, label, content) {
   ns <- shiny::NS(id)
 
@@ -61,6 +61,7 @@ badge_fixed <- function(id, label, content) {
       htmltools::includeCSS(system.file("badge-dropdown", "style.css", package = "teal.picks"))
     )),
     htmltools::tags$div(
+      class = "badge-wrapper",
       htmltools::tags$span(
         id = ns("fixed_badge"),
         class = "fixed-picks badge-dropdown",
@@ -69,8 +70,9 @@ badge_fixed <- function(id, label, content) {
       ),
       htmltools::tags$div(
         id = ns("inputs_container"),
+        class = "zero-width-inputs",
         content,
-        style = "visibility: hidden; width: 0; height: 0;"
+        style = "visibility: hidden; width: 0; height: 0; position: fixed;"
       )
     )
   )

@@ -16,10 +16,16 @@
 #' @param ... for `picks(...)`: hierarchical structure that contains `datasets()` as first element
 #'  and optionally `variables()` and `values()`
 #'
-#' for `variables(...)` and `values(...)`: additional arguments delivered to `pickerInput`
+#' for `variables(...)` and `values(...)`: additional arguments delivered to `pickerInput`,
+#' see [shinyWidgets::pickerOptions()] for available options as well as documentation for `bootstrap-select`
+#' `v1.14.0-beta3` or higher for newer options (e.g., `allow-clear` that allows clearing the selection).
 #' @param check_dataset (`logical(1)`) whether to check that the first element of `picks` is `datasets()`.
 #' This is useful to set to `FALSE` when creating picks objects that have a required dataset that is not
 #'  selected by the user and defined in the module itself.
+#' @return For `picks()` it returns an object of `picks` class, which is a list of `pick` objects with additional
+#' attributes for Shiny interactivity.
+#' For `datasets()`, `variables()`, and `values()` it returns a `pick` object with
+#' class corresponding to the type of selection including the choices and selected values.
 #' @details
 #' # `tidyselect` support
 #'
@@ -236,9 +242,10 @@ picks <- function(..., check_dataset = TRUE) {
   picks <- rlang::dots_list(..., .ignore_empty = "trailing")
   checkmate::assert_list(picks, types = "pick", min.len = 1)
   checkmate::assert_flag(check_dataset)
-  .check_picks(picks, check_dataset)
   names(picks) <- vapply(picks, FUN = methods::is, FUN.VALUE = character(1))
-  structure(picks, class = c("picks", "list"))
+  new_picks <- structure(picks, class = c("picks", "list"))
+  .check_picks(new_picks, check_dataset)
+  new_picks
 }
 
 #' @rdname picks
@@ -259,7 +266,9 @@ datasets <- function(choices = tidyselect::everything(),
   )
 
   if (is.null(fixed)) {
-    fixed <- !.is_tidyselect(choices) && !.is_predicate(choices) && length(choices) == 1
+    fixed <- !.is_tidyselect(choices) && !.is_predicate(choices) &&
+      length(choices) == 1L && length(selected) == 1L &&
+      (all(selected == 1) || identical(unname(choices), unname(selected)))
   }
 
   out <- .pick(
@@ -296,21 +305,38 @@ variables <- function(choices = tidyselect::everything(),
   checkmate::assert_flag(multiple, null.ok = TRUE)
   checkmate::assert_flag(fixed, null.ok = TRUE)
   checkmate::assert_flag(ordered)
+
   if (is.null(multiple)) {
-    multiple <- !(.is_tidyselect(selected) || .is_predicate(selected)) && length(selected) > 1
-  }
-  if (is.null(fixed)) {
-    fixed <- !(.is_tidyselect(choices) || .is_predicate(choices)) && length(choices) == 1
+    multiple <- !(.is_tidyselect(selected) || .is_predicate(selected)) && length(selected) > 1L
   }
 
-  out <- .pick(
-    choices = if (.is_tidyselect(choices)) rlang::enquo(choices) else choices,
-    selected = if (.is_tidyselect(selected)) rlang::enquo(selected) else selected,
-    multiple = multiple,
-    fixed = fixed,
-    ordered = ordered,
-    `allow-clear` = !.is_tidyselect(selected) && !.is_predicate(selected) && (is.null(selected) || multiple),
-    ...
+  # allow-clear is an option available from bootstrap-select v1.14.0-beta3 and upwards that is used by shinywidgets
+  # Defaults to the calculated value when not explicitly provided.
+  allow_clear <- !.is_tidyselect(selected) && !.is_predicate(selected) && (is.null(selected) || multiple)
+  dots <- rlang::dots_list(...)
+  if (!any(names(dots) == "allow-clear")) {
+    dots <- c(dots, `allow-clear` = allow_clear)
+  }
+
+  if (is.null(fixed)) {
+    fixed <- !(.is_tidyselect(choices) || .is_predicate(choices)) &&
+      !isTRUE(dots[["allow-clear"]]) &&
+      length(choices) == 1L && length(selected) == 1L &&
+      (all(selected == 1) || identical(unname(choices), unname(selected)))
+  }
+
+  out <- do.call(
+    .pick,
+    c(
+      list(
+        choices = if (.is_tidyselect(choices)) rlang::enquo(choices) else choices,
+        selected = if (.is_tidyselect(selected)) rlang::enquo(selected) else selected,
+        multiple = multiple,
+        fixed = fixed,
+        ordered = ordered
+      ),
+      dots
+    )
   )
   class(out) <- c("variables", class(out))
   out
@@ -359,7 +385,8 @@ values <- function(choices = function(x) !is.na(x),
   checkmate::assert_flag(fixed, null.ok = TRUE)
 
   if (is.null(fixed)) {
-    fixed <- !.is_predicate(choices) && length(choices) == 1
+    fixed <- !.is_predicate(choices) && length(choices) == 1 &&
+      (missing(selected) || identical(unname(choices), unname(selected)))
   }
 
   out <- .pick(
@@ -377,6 +404,8 @@ values <- function(choices = function(x) !is.na(x),
 #'
 #' Create a `pick` object
 #' @inheritParams picks
+#' @return `pick` generic object that is used by [datasets()], [variables()] and [values()]
+#' to create objects of corresponding classes.
 #' @keywords internal
 .pick <- function(choices,
                   selected,
@@ -384,29 +413,16 @@ values <- function(choices = function(x) !is.na(x),
                   ordered = FALSE,
                   fixed = FALSE,
                   ...) {
-  is_choices_delayed <- rlang::is_quosure(choices) || .is_predicate(choices)
-  is_selected_eager <- is.character(selected)
-  if (is_choices_delayed && is_selected_eager) {
-    warning(
-      warningCondition(
-        paste0(
-          deparse(sys.call(-1)),
-          "\n - Setting explicit `selected` while `choices` are delayed (set using `tidyselect`) doesn't ",
-          "guarantee that `selected` is a subset of `choices`."
-        ),
-        class = c("pick_delayed", "picks_delayed"),
-        call. = FALSE
-      )
-    )
-  }
-
   if (is.character(choices) && is.character(selected) && any(!selected %in% choices)) {
     not_in_choices <- setdiff(selected, choices)
-    stop(sprintf(
-      "Some `selected`:{%s}\nare not a subset of `choices`: {%s}",
-      toString(sQuote(not_in_choices)),
-      toString(sQuote(choices))
-    ))
+    stop(
+      sprintf(
+        "Some `selected`:{%s}\nare not a subset of `choices`: {%s}",
+        toString(sQuote(not_in_choices)),
+        toString(sQuote(choices))
+      ),
+      call. = TRUE
+    )
   }
 
   structure(
@@ -470,6 +486,9 @@ values <- function(choices = function(x) !is.na(x),
 #' - `function` when predicate function provided (delayed)
 #' - `atomic` when vector of choices/selected provided (eager)
 #' @param x (`list`, `list of picks`, `picks`, `pick`, `$choices`, `$selected`)
+#' @return A `logical(1)` indicating if any of the elements in picks is delayed.,
+#' For a single `pick`, such as [datasets()], [variables()] or [values()],
+#' it checks if either `choices` or `selected` are delayed.
 #' @keywords internal
 .is_delayed <- function(x) {
   UseMethod(".is_delayed")
@@ -492,23 +511,12 @@ values <- function(choices = function(x) !is.na(x),
 }
 
 .check_picks <- function(x, check_dataset) {
-  if (check_dataset && !inherits(x[[1]], "datasets")) {
-    stop("picks() requires datasets() as the first element", call. = FALSE)
+  message <- check_picks(x, datasets = check_dataset, variables = FALSE, values = FALSE)
+  if (is.character(message)) {
+    stop(message, call. = FALSE)
   }
 
-  # Check if values exists and is preceded by variables
   element_classes <- vapply(x, FUN = methods::is, FUN.VALUE = character(1))
-  values_idx <- which(element_classes == "values")
-
-  if (length(values_idx) > 0) {
-    variables_idx <- which(element_classes == "variables")
-    if (length(variables_idx) == 0) {
-      stop("picks() requires variables() before values()", call. = FALSE)
-    }
-    if (values_idx != variables_idx + 1) {
-      stop("values() must immediately follow variables() in picks()", call. = FALSE)
-    }
-  }
 
   # Avoid double loop with [.picks checks that would make it fail
   previous_has_dynamic_choices <- c(FALSE, vapply(x, FUN.VALUE = logical(1), FUN = .is_delayed))
@@ -524,7 +532,7 @@ values <- function(choices = function(x) !is.na(x),
           "It is not guaranteed that explicitly defined choices will be a ",
           "subset of data selected in a previous element."
         ),
-        call. = FALSE,
+        call = sys.call(-1),
         class = "picks_delayed"
       )
     )

@@ -6,7 +6,7 @@ default_language_version:
   python: python3
 repos:
   - repo: https://github.com/lorenzwalthert/precommit
-    rev: v0.4.3.9021
+    rev: v0.4.3.9032
     hooks:
       - id: style-files
         name: Style code with `styler`
@@ -31,13 +31,13 @@ repos:
           - shiny
           - shinyjs
           - stats
-          - insightsengineering/roxy.shinylive
-          - insightsengineering/teal.code
-          - insightsengineering/teal.data
-          - insightsengineering/teal.logger
-          - insightsengineering/teal.reporter
-          - insightsengineering/teal.slice
-          - insightsengineering/teal.widgets
+          - pharmaverse/roxy.shinylive
+          - pharmaverse/teal.code
+          - pharmaverse/teal.data
+          - pharmaverse/teal.logger
+          - pharmaverse/teal.reporter
+          - pharmaverse/teal.slice
+          - pharmaverse/teal.widgets
           - utils
           - shinytest2 # Necessary for documentation
           - shinyvalidate # Necessary for documentation

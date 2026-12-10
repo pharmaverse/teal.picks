@@ -11,7 +11,15 @@
 #' - Single `picks` objects for a single input
 #' - Named lists of `picks` objects for multiple inputs
 #'
-#' @param id (`character(1)`) Shiny module ID
+#' @param id (`character(1)`) Shiny module ID. Required when `picks` is a single `picks` object.
+#'
+#' Only when `picks` is a named list, `id` is optional and can be `NULL` or `""`:
+#' - If provided, it is used as a namespace prefix for each list element, so the
+#'   input IDs become `<id>-<name>`.
+#' - If `NULL` or `""`, the names of the list elements are used directly as the input IDs.
+#'   This allows each element to be placed separately in a custom UI (e.g. with
+#'   `picks_ui(id = "<name>", picks = picks[["<name>"]])`), while still resolving
+#'   all of them with a single `picks_srv()` call.
 #' @param picks (`picks` or `list`) object created by `picks()` or a named list of such objects
 #' @param container (`character(1)` or `function`) UI container type. Can be one of `htmltools::tags`
 #' functions. By default, elements are wrapped in a package-specific drop-down.
@@ -32,71 +40,110 @@
 #' @seealso [picks()] for creating `picks`` objects
 #'
 #' @name picks_module
+#' @examples
+#' library(shiny)
+#'
+#' example_pick <- picks(
+#'   datasets("ADSL"),
+#'   variables(selected = c("SEX", "COUNTRY", "ARMCD"))
+#' )
+#' ui <- fluidPage(
+#'   picks_ui("my_picks", picks = example_pick),
+#'   h4("Resolved picks:"),
+#'   verbatimTextOutput("result"),
+#'   h4("Table:"),
+#'   tableOutput("table")
+#' )
+#' server <- function(input, output, session) {
+#'   data <- teal.data::teal_data("ADSL" = teal.data::rADSL)
+#'   teal.data::join_keys(data) <- teal.data::default_cdisc_join_keys["ADSL"]
+#'   selectors <- picks_srv(
+#'     picks = list(my_picks = example_pick),
+#'     data = reactive(data)
+#'   )
+#'   anl <- merge_srv("merge", data = reactive(data), selectors = selectors)
+#'   output$result <- renderPrint(cat(gsub("\033\\[[0-9;]*m", "", format(selectors$my_picks()))))
+#'   output$table <- renderTable(anl$data()$anl)
+#' }
+#'
+#' if (interactive()) {
+#'   shinyApp(ui, server)
+#' }
 NULL
 
 #' @rdname picks_module
 #' @export
 picks_ui <- function(id, picks, container = "badge_dropdown") {
-  checkmate::assert_string(id)
   UseMethod("picks_ui", picks)
 }
 
 #' @rdname picks_module
 #' @export
-picks_ui.list <- function(id, picks, container) {
-  checkmate::assert_list(picks, names = "unique")
+picks_ui.list <- function(id = "", picks, container = "badge_dropdown") {
+  checkmate::assert_list(picks, names = "unique", types = "picks")
+  checkmate::assert_string(id, null.ok = TRUE)
+  if (identical(id, "")) {
+    id <- NULL
+  }
   ns <- shiny::NS(id)
-  sapply(
+  out <- lapply(
     Filter(length, names(picks)),
-    USE.NAMES = TRUE,
     function(name) picks_ui(ns(name), picks[[name]], container = container)
   )
+  htmltools::tagList(out)
 }
 
 #' @rdname picks_module
 #' @export
-picks_ui.picks <- function(id, picks, container) {
+picks_ui.picks <- function(id, picks, container = "badge_dropdown") {
+  checkmate::assert_string(id)
+  checkmate::assert_class(picks, "picks")
   ns <- shiny::NS(id)
   badge_label <- shiny::uiOutput(ns("summary"), container = htmltools::tags$span)
   content <- lapply(picks, function(x) .pick_ui(id = ns(methods::is(x))))
-  if (missing(container)) {
-    htmltools::tags$div(
-      if (all(vapply(picks, is_pick_fixed, logical(1)))) {
-        badge_fixed(id = ns("inputs"), badge_label, htmltools::tagList(content))
-      } else {
-        badge_dropdown(id = ns("inputs"), label = badge_label, htmltools::tagList(content))
-      }
-    )
-  } else {
-    if (!any(sapply(htmltools::tags, identical, container))) {
-      stop("Container should be one of `htmltools::tags`")
-    }
-    htmltools::tags$div(container(content))
+  fixed <- all(vapply(picks, is_pick_fixed, logical(1)))
+
+  if (fixed && missing(container)) {
+    container <- "badge_fixed"
   }
+  if (is.character(container)) {
+    container <- get(container, mode = "function")
+  }
+  out <- container(content, id = ns("inputs"), label = badge_label)
+  if (!(methods::is(out, "shiny.tag") || methods::is(out, "shiny.tag.list"))) {
+    stop("`container` should be one of `htmltools::tags` or generate one.")
+  }
+  htmltools::tags$div(out)
 }
 
 #' @rdname picks_module
 #' @export
-picks_srv <- function(id = "", picks, data) {
-  checkmate::assert_string(id)
+picks_srv <- function(id, picks, data) {
   checkmate::assert_class(data, "reactive")
   UseMethod("picks_srv", picks)
 }
 
 #' @rdname picks_module
 #' @export
-picks_srv.list <- function(id, picks, data) {
+picks_srv.list <- function(id = "", picks, data) {
   checkmate::assert_named(picks, type = "unique")
+  checkmate::assert_string(id, null.ok = TRUE)
+  if (identical(trimws(id), "")) {
+    id <- NULL
+  }
+  ns <- shiny::NS(id)
   sapply(
     names(Filter(length, picks)),
     USE.NAMES = TRUE,
-    function(name) picks_srv(name, picks[[name]], data)
+    function(name) picks_srv(ns(name), picks[[name]], data)
   )
 }
 
 #' @rdname picks_module
 #' @export
 picks_srv.picks <- function(id, picks, data) {
+  checkmate::assert_named(picks, type = "unique")
+  checkmate::assert_string(id)
   shiny::moduleServer(id, function(input, output, session) {
     picks_resolved <- shiny::reactiveVal(
       restoreValue(
@@ -169,6 +216,7 @@ picks_srv.picks <- function(id, picks, data) {
             selected, new_selected,
             sprintf("picks_srv@1 %s$%s$selected is outside of the possible choices", id, slot_name)
           )
+
           .update_rv(
             choices, all_choices(),
             sprintf("picks_srv@1 %s$%s$choices is outside of the possible choices", id, slot_name)
@@ -237,11 +285,11 @@ picks_srv.picks <- function(id, picks, data) {
           choices(),
           function(choice) {
             icon <- toString(icon(.picker_icon(data()[[choice]]), lib = "font-awesome"))
-            label <- attr(data()[[choice]], "label")
+            label <- attr(data()[[choice]], "label", exact = TRUE)
             paste(
               icon,
               choice,
-              if (!is.null(label) && !is.na(label) && !identical(label, choice)) {
+              if (!is.null(label) && checkmate::test_string(label) && !is.na(label) && !identical(label, choice)) {
                 toString(tags$small(label, class = "text-muted"))
               }
             )
@@ -327,6 +375,7 @@ picks_srv.picks <- function(id, picks, data) {
 .pick_ui_fixed <- function(id, selected) {
   htmltools::tags$div(
     class = "form-group shiny-input-container",
+    style = "visibility: hidden; position: absolute;",
     htmltools::tags$input(
       id = id,
       disabled = "disabled",
@@ -379,7 +428,7 @@ picks_srv.picks <- function(id, picks, data) {
       choicesOpt = choicesOpt,
       options = c(
         list(
-          "actions-box" = !multiple,
+          "actions-box" = multiple,
           "live-search" = length(choices) > 10,
           "none-selected-text" = "- Nothing selected -",
           "show-subtext" = TRUE
@@ -396,6 +445,7 @@ picks_srv.picks <- function(id, picks, data) {
 #' @param rv (`reactiveVal`)
 #' @param value (`vector`)
 #' @param log (`character(1)`) message to `log_debug`
+#' @return the result of `reactiveVal` update if new value is different, `NULL` otherwise.
 #' @keywords internal
 .update_rv <- function(rv, value, log) {
   if (!isTRUE(all.equal(rv(), value, tolerance = 1e-15))) { # tolerance 1e-15 is a max precision in widgets.
@@ -420,6 +470,8 @@ picks_srv.picks <- function(id, picks, data) {
 #' @param picks_resolved (`reactiveVal`)
 #' @param old_picks (`picks`)
 #' @param data (`any` asserted further in `resolver`)
+#' @return The result of changing the `picks_resolved` `reactiveVal` given as argument.
+#' It returns `NULL` if it does nothing.
 #' @keywords internal
 .resolve <- function(selected, slot_name, picks_resolved, old_picks, data) {
   checkmate::assert_vector(selected, null.ok = TRUE)
@@ -479,7 +531,6 @@ picks_srv.picks <- function(id, picks, data) {
 #' Otherwise `default`.
 #'
 #' @keywords internal
-#'
 restoreValue <- function(value, default) { # nolint: object_name.
   checkmate::assert_character("value")
   session_default <- shiny::getDefaultReactiveDomain()

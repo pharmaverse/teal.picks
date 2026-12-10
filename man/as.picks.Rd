@@ -10,11 +10,14 @@ as.picks(x, quiet = FALSE)
 teal_transform_filter(x, label = "Filter")
 }
 \arguments{
-\item{x}{(\code{data_extract_spec}, \code{select_spec}, \code{filter_spec}) object to convert to \code{\link{picks}}}
+\item{x}{(\code{data_extract_spec}, \code{select_spec}, \code{choices_selected}, \code{filter_spec}) object to convert to \code{\link{picks}}}
 
 \item{quiet}{(\code{logical(1)}) whether to suppress warnings about non-convertible elements.}
 
 \item{label}{(\code{character(1)}) Label of the module.}
+}
+\value{
+A \code{picks} object when conversion is possible, otherwise \code{NULL} with a warning (if \code{quiet = FALSE}).
 }
 \description{
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
@@ -29,47 +32,61 @@ conversion from \code{\link[teal.transform:data_extract_spec]{data_extract_spec}
 contains \code{\link[teal.transform:filter_spec]{filter_spec}} then \code{as.picks} is unable to provide reliable \code{\link{picks}} equivalent.
 }
 \examples{
+\dontshow{if (requireNamespace("teal.transform", quietly = TRUE)) withAutoprint(\{ # examplesIf}
+
 # convert des with eager select_spec
-as.picks(
-  teal.transform::data_extract_spec(
-    dataname = "iris",
-    teal.transform::select_spec(
-      choices = c("Sepal.Length", "Sepal.Width", "Species"),
-      selected = c("Sepal.Length", "Species"),
-      multiple = TRUE,
-      ordered = TRUE
+
+if (requireNamespace("teal.transform", quietly = TRUE)) {
+  as.picks(
+    teal.transform::data_extract_spec(
+      dataname = "iris",
+      teal.transform::select_spec(
+        choices = c("Sepal.Length", "Sepal.Width", "Species"),
+        selected = c("Sepal.Length", "Species"),
+        multiple = TRUE,
+        ordered = TRUE
+      )
     )
   )
-)
 
-# convert des with delayed select_spec
-as.picks(
-  teal.transform::data_extract_spec(
-    dataname = "iris",
-    teal.transform::select_spec(
-      choices = teal.transform::variable_choices("iris"),
-      selected = teal.transform::first_choice(),
-      multiple = TRUE,
-      ordered = TRUE
+  # convert des with delayed select_spec
+  as.picks(
+    teal.transform::data_extract_spec(
+      dataname = "iris",
+      teal.transform::select_spec(
+        choices = teal.transform::variable_choices("iris"),
+        selected = teal.transform::first_choice(),
+        multiple = TRUE,
+        ordered = TRUE
+      )
     )
   )
-)
 
-as.picks(
-  teal.transform::data_extract_spec(
-    dataname = "iris",
-    teal.transform::select_spec(
-      choices = teal.transform::variable_choices(
-        "iris",
-        subset = function(data) names(Filter(is.numeric, data))
-      ),
-      selected = teal.transform::first_choice(),
-      multiple = TRUE,
-      ordered = TRUE
+  as.picks(
+    teal.transform::data_extract_spec(
+      dataname = "iris",
+      teal.transform::select_spec(
+        choices = teal.transform::variable_choices(
+          "iris",
+          subset = function(data) names(Filter(is.numeric, data))
+        ),
+        selected = teal.transform::first_choice(),
+        multiple = TRUE,
+        ordered = TRUE
+      )
     )
   )
-)
 
+  # convert delayed choices_selected
+  as.picks(
+    teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("iris", subset = c("Sepal.Length", "Species")),
+      selected = "Species"
+    )
+  )
+}
+\dontshow{\}) # examplesIf}
+\dontshow{if (requireNamespace("teal.transform", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # teal_transform_module build on teal.transform
 
 teal_transform_filter(
@@ -93,5 +110,5 @@ teal_transform_filter(
     )
   )
 )
-
+\dontshow{\}) # examplesIf}
 }

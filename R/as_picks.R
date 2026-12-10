@@ -4,7 +4,7 @@
 #' `r lifecycle::badge("experimental")`
 #' Helper functions to ease transition between [teal.transform::data_extract_spec()] and [picks()].
 #' @inheritParams teal::teal_transform_module
-#' @param x (`data_extract_spec`, `select_spec`, `filter_spec`) object to convert to [`picks`]
+#' @param x (`data_extract_spec`, `select_spec`, `choices_selected`, `filter_spec`) object to convert to [`picks`]
 #' @param quiet (`logical(1)`) whether to suppress warnings about non-convertible elements.
 #' @details
 #' With introduction of [`picks`], [`data_extract_spec`] will no longer serve a primary tool to
@@ -14,47 +14,60 @@
 #' conversion from [`data_extract_spec`] to [`picks`]. Unfortunately, when [`data_extract_spec`]
 #' contains [`filter_spec`] then `as.picks` is unable to provide reliable [`picks`] equivalent.
 #'
-#' @examples
+#' @return A `picks` object when conversion is possible, otherwise `NULL` with a warning (if `quiet = FALSE`).
+#' @examplesIf requireNamespace("teal.transform", quietly = TRUE)
+#'
 #' # convert des with eager select_spec
-#' as.picks(
-#'   teal.transform::data_extract_spec(
-#'     dataname = "iris",
-#'     teal.transform::select_spec(
-#'       choices = c("Sepal.Length", "Sepal.Width", "Species"),
-#'       selected = c("Sepal.Length", "Species"),
-#'       multiple = TRUE,
-#'       ordered = TRUE
-#'     )
-#'   )
-#' )
 #'
-#' # convert des with delayed select_spec
-#' as.picks(
-#'   teal.transform::data_extract_spec(
-#'     dataname = "iris",
-#'     teal.transform::select_spec(
-#'       choices = teal.transform::variable_choices("iris"),
-#'       selected = teal.transform::first_choice(),
-#'       multiple = TRUE,
-#'       ordered = TRUE
+#' if (requireNamespace("teal.transform", quietly = TRUE)) {
+#'   as.picks(
+#'     teal.transform::data_extract_spec(
+#'       dataname = "iris",
+#'       teal.transform::select_spec(
+#'         choices = c("Sepal.Length", "Sepal.Width", "Species"),
+#'         selected = c("Sepal.Length", "Species"),
+#'         multiple = TRUE,
+#'         ordered = TRUE
+#'       )
 #'     )
 #'   )
-#' )
 #'
-#' as.picks(
-#'   teal.transform::data_extract_spec(
-#'     dataname = "iris",
-#'     teal.transform::select_spec(
-#'       choices = teal.transform::variable_choices(
-#'         "iris",
-#'         subset = function(data) names(Filter(is.numeric, data))
-#'       ),
-#'       selected = teal.transform::first_choice(),
-#'       multiple = TRUE,
-#'       ordered = TRUE
+#'   # convert des with delayed select_spec
+#'   as.picks(
+#'     teal.transform::data_extract_spec(
+#'       dataname = "iris",
+#'       teal.transform::select_spec(
+#'         choices = teal.transform::variable_choices("iris"),
+#'         selected = teal.transform::first_choice(),
+#'         multiple = TRUE,
+#'         ordered = TRUE
+#'       )
 #'     )
 #'   )
-#' )
+#'
+#'   as.picks(
+#'     teal.transform::data_extract_spec(
+#'       dataname = "iris",
+#'       teal.transform::select_spec(
+#'         choices = teal.transform::variable_choices(
+#'           "iris",
+#'           subset = function(data) names(Filter(is.numeric, data))
+#'         ),
+#'         selected = teal.transform::first_choice(),
+#'         multiple = TRUE,
+#'         ordered = TRUE
+#'       )
+#'     )
+#'   )
+#'
+#'   # convert delayed choices_selected
+#'   as.picks(
+#'     teal.transform::choices_selected(
+#'       choices = teal.transform::variable_choices("iris", subset = c("Sepal.Length", "Species")),
+#'       selected = "Species"
+#'     )
+#'   )
+#' }
 #'
 #' @export
 as.picks <- function(x, quiet = FALSE) { # nolint: object_name_linter.
@@ -98,7 +111,7 @@ as.picks <- function(x, quiet = FALSE) { # nolint: object_name_linter.
 }
 
 #' @rdname as.picks
-#' @examples
+#' @examplesIf requireNamespace("teal.transform", quietly = TRUE)
 #' # teal_transform_module build on teal.transform
 #'
 #' teal_transform_filter(
@@ -252,7 +265,11 @@ teal_transform_filter <- function(x, label = "Filter") {
 }
 
 .choices_selected_to_variables <- function(x) {
-  x$choices <- as.character(x$choices)
-  if (!is.null(x$selected)) x$selected <- as.character(x$selected)
+  if (!inherits(x$choices, "delayed_data")) {
+    x$choices <- as.character(x$choices)
+  }
+  if (!is.null(x$selected) && !inherits(x$selected, "delayed_data")) {
+    x$selected <- as.character(x$selected)
+  }
   .select_spec_to_variables(x)
 }

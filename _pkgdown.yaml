@@ -1,4 +1,4 @@
-url: https://insightsengineering.github.io/teal.picks/
+url: https://pharmaverse.github.io/teal.picks/
 
 template:
   package: nesttemplate
@@ -56,9 +56,21 @@ reference:
       - teal_transform_filter
 
   - title: Developer utilities
-    desc: Help with picks
+    desc: Help with using picks on modules
     contents:
+      - check_picks
       - check_last_level
       - helper_functions_pick
+      - picks_datanames
+      - ensure_picks_datasets
+
+  - title: Testing utility functions
+    desc: Help testing teal modules with teal.picks objects
+    contents:
+      - app_driver_set_teal_picks_slot
+      - app_driver_get_teal_picks_slot
+      - app_driver_expect_picks_visible
+      - app_driver_expect_picks_hidden
+      - app_driver_teal_picks_exports
 news:
   one_page: true

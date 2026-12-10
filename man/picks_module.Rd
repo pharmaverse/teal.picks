@@ -12,18 +12,28 @@
 \usage{
 picks_ui(id, picks, container = "badge_dropdown")
 
-\method{picks_ui}{list}(id, picks, container)
+\method{picks_ui}{list}(id = "", picks, container = "badge_dropdown")
 
-\method{picks_ui}{picks}(id, picks, container)
+\method{picks_ui}{picks}(id, picks, container = "badge_dropdown")
 
-picks_srv(id = "", picks, data)
+picks_srv(id, picks, data)
 
-\method{picks_srv}{list}(id, picks, data)
+\method{picks_srv}{list}(id = "", picks, data)
 
 \method{picks_srv}{picks}(id, picks, data)
 }
 \arguments{
-\item{id}{(\code{character(1)}) Shiny module ID}
+\item{id}{(\code{character(1)}) Shiny module ID. Required when \code{picks} is a single \code{picks} object.
+
+Only when \code{picks} is a named list, \code{id} is optional and can be \code{NULL} or \code{""}:
+\itemize{
+\item If provided, it is used as a namespace prefix for each list element, so the
+input IDs become \verb{<id>-<name>}.
+\item If \code{NULL} or \code{""}, the names of the list elements are used directly as the input IDs.
+This allows each element to be placed separately in a custom UI (e.g. with
+\code{picks_ui(id = "<name>", picks = picks[["<name>"]])}), while still resolving
+all of them with a single \code{picks_srv()} call.
+}}
 
 \item{picks}{(\code{picks} or \code{list}) object created by \code{picks()} or a named list of such objects}
 
@@ -58,6 +68,36 @@ The module uses S3 method dispatch to handle different ways to provide \code{pic
 
 The UI component (\code{picks_ui}) creates the visual elements, while the
 server component (\code{picks_srv}) manages the reactive logic,
+}
+\examples{
+library(shiny)
+
+example_pick <- picks(
+  datasets("ADSL"),
+  variables(selected = c("SEX", "COUNTRY", "ARMCD"))
+)
+ui <- fluidPage(
+  picks_ui("my_picks", picks = example_pick),
+  h4("Resolved picks:"),
+  verbatimTextOutput("result"),
+  h4("Table:"),
+  tableOutput("table")
+)
+server <- function(input, output, session) {
+  data <- teal.data::teal_data("ADSL" = teal.data::rADSL)
+  teal.data::join_keys(data) <- teal.data::default_cdisc_join_keys["ADSL"]
+  selectors <- picks_srv(
+    picks = list(my_picks = example_pick),
+    data = reactive(data)
+  )
+  anl <- merge_srv("merge", data = reactive(data), selectors = selectors)
+  output$result <- renderPrint(cat(gsub("\033\\\\[[0-9;]*m", "", format(selectors$my_picks()))))
+  output$table <- renderTable(anl$data()$anl)
+}
+
+if (interactive()) {
+  shinyApp(ui, server)
+}
 }
 \seealso{
 \code{\link[=picks]{picks()}} for creating `picks`` objects
