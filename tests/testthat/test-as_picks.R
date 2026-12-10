@@ -108,11 +108,23 @@ describe("as.picks converts choices selected to variables", {
     expect_equal(test, variables(choices = expected_choices, selected = "ARM"))
   })
 
-  it("works with delayed variable_choices without subset", {
+  it("works with delayed variable_choices without subset and eager selected", {
+    test <- as.picks(teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("ADSL"),
+      selected = c("SEX", "AGE", "RACE")
+    ))
+    expect_s3_class(test, "variables")
+    expect_true(is.function(test$choices))
+    expect_identical(test$selected, c("SEX", "AGE", "RACE"))
+  })
+
+  it("works with delayed variable_choices without subset and without selected", {
     test <- as.picks(teal.transform::choices_selected(
       choices = teal.transform::variable_choices("ADSL")
     ))
     expect_s3_class(test, "variables")
+    expect_true(is.function(test$choices))
+    expect_null(test$selected)
   })
 
   it("works with delayed variable_choices and delayed selected", {
