@@ -17,8 +17,8 @@ teal_transform_filter(x, label = "Filter")
 
 - x:
 
-  (`data_extract_spec`, `select_spec`, `filter_spec`) object to convert
-  to
+  (`data_extract_spec`, `select_spec`, `choices_selected`,
+  `filter_spec`) object to convert to
   [`picks`](https://pharmaverse.github.io/teal.picks/reference/picks.md)
 
 - quiet:
@@ -102,17 +102,20 @@ if (requireNamespace("teal.transform", quietly = TRUE)) {
       )
     )
   )
+
+  # convert delayed choices_selected
+  as.picks(
+    teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("iris", subset = c("Sepal.Length", "Species")),
+      selected = "Species"
+    )
+  )
 }
 #> Warning: variables has eager choices (character) while datasets has dynamic choices. It is not guaranteed that explicitly defined choices will be a subset of data selected in a previous element.
-#>  <picks>
-#>    <datasets>:
-#>      choices: iris
-#>      selected: 1L
-#>      multiple=FALSE, ordered=FALSE, fixed=TRUE
-#>    <variables>:
-#>      choices: <des-dlyd>
-#>      selected: <des-dlyd>
-#>      multiple=TRUE, ordered=TRUE, fixed=FALSE, allow-clear=FALSE
+#>  <variables>
+#>    choices: Sepal.Length, Species
+#>    selected: Species
+#>    multiple=FALSE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE
 # teal_transform_module build on teal.transform
 
 teal_transform_filter(
@@ -131,7 +134,7 @@ teal_transform_filter(
 #>         ns <- NS(id)
 #>         picks_ui(ns("transformer"), picks = x, container = div)
 #>       }
-#> <environment: 0x5e982ab72308>
+#> <environment: 0x5e59715256a0>
 #> 
 #> $server
 #> function (id, data) 
@@ -146,8 +149,8 @@ teal_transform_filter(
 #>     decorate_err_msg(assert_reactive(data_out), pre = sprintf("From: 'teal_transform_module()':\nA 'teal_transform_module' with \"%s\" label:", 
 #>         label), post = "Please make sure that this module returns a 'reactive` object containing 'teal_data' class of object.")
 #> }
-#> <bytecode: 0x5e982ab6c688>
-#> <environment: 0x5e982ab697a8>
+#> <bytecode: 0x5e597152b4e0>
+#> <environment: 0x5e5970a56460>
 #> 
 #> attr(,"label")
 #> [1] "Filter"
@@ -172,7 +175,7 @@ teal_transform_filter(
 #>         ns <- NS(id)
 #>         picks_ui(ns("transformer"), picks = x, container = div)
 #>       }
-#> <environment: 0x5e982ab20f00>
+#> <environment: 0x5e597003f800>
 #> 
 #> $server
 #> function (id, data) 
@@ -187,8 +190,8 @@ teal_transform_filter(
 #>     decorate_err_msg(assert_reactive(data_out), pre = sprintf("From: 'teal_transform_module()':\nA 'teal_transform_module' with \"%s\" label:", 
 #>         label), post = "Please make sure that this module returns a 'reactive` object containing 'teal_data' class of object.")
 #> }
-#> <bytecode: 0x5e982ab6c688>
-#> <environment: 0x5e982a104fd0>
+#> <bytecode: 0x5e597152b4e0>
+#> <environment: 0x5e596d68b530>
 #> 
 #> attr(,"label")
 #> [1] "Filter"

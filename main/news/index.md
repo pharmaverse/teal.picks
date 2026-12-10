@@ -1,6 +1,13 @@
 # Changelog
 
-## teal.picks 0.3.1.9002
+## teal.picks 0.3.1.9003
+
+#### Bug fixes
+
+- [`as.picks()`](https://pharmaverse.github.io/teal.picks/reference/as.picks.md)
+  no longer corrupts `choices_selected` containing delayed data such as
+  `variable_choices()`
+  ([\#156](https://github.com/pharmaverse/teal.picks/issues/156)).
 
 #### Miscellaneous
 
