@@ -1,5 +1,9 @@
 # teal.picks 0.3.1.9003
 
+### Bug fixes
+
+* `as.picks()` no longer corrupts `choices_selected` containing delayed data such as `variable_choices()` (#156).
+
 ### Miscellaneous
 
 * Use functions in `shinytest2` tests when creating an `AppDriver`.

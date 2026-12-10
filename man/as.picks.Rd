@@ -10,7 +10,7 @@ as.picks(x, quiet = FALSE)
 teal_transform_filter(x, label = "Filter")
 }
 \arguments{
-\item{x}{(\code{data_extract_spec}, \code{select_spec}, \code{filter_spec}) object to convert to \code{\link{picks}}}
+\item{x}{(\code{data_extract_spec}, \code{select_spec}, \code{choices_selected}, \code{filter_spec}) object to convert to \code{\link{picks}}}
 
 \item{quiet}{(\code{logical(1)}) whether to suppress warnings about non-convertible elements.}
 
@@ -74,6 +74,14 @@ if (requireNamespace("teal.transform", quietly = TRUE)) {
         multiple = TRUE,
         ordered = TRUE
       )
+    )
+  )
+
+  # convert delayed choices_selected
+  as.picks(
+    teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("iris", subset = c("Sepal.Length", "Species")),
+      selected = "Species"
     )
   )
 }
