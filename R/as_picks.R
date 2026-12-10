@@ -4,7 +4,7 @@
 #' `r lifecycle::badge("experimental")`
 #' Helper functions to ease transition between [teal.transform::data_extract_spec()] and [picks()].
 #' @inheritParams teal::teal_transform_module
-#' @param x (`data_extract_spec`, `select_spec`, `filter_spec`) object to convert to [`picks`]
+#' @param x (`data_extract_spec`, `select_spec`, `choices_selected`, `filter_spec`) object to convert to [`picks`]
 #' @param quiet (`logical(1)`) whether to suppress warnings about non-convertible elements.
 #' @details
 #' With introduction of [`picks`], [`data_extract_spec`] will no longer serve a primary tool to
@@ -57,6 +57,14 @@
 #'         multiple = TRUE,
 #'         ordered = TRUE
 #'       )
+#'     )
+#'   )
+#'
+#'   # convert delayed choices_selected
+#'   as.picks(
+#'     teal.transform::choices_selected(
+#'       choices = teal.transform::variable_choices("iris", subset = c("Sepal.Length", "Species")),
+#'       selected = "Species"
 #'     )
 #'   )
 #' }
@@ -257,7 +265,11 @@ teal_transform_filter <- function(x, label = "Filter") {
 }
 
 .choices_selected_to_variables <- function(x) {
-  x$choices <- as.character(x$choices)
-  if (!is.null(x$selected)) x$selected <- as.character(x$selected)
+  if (!inherits(x$choices, "delayed_data")) {
+    x$choices <- as.character(x$choices)
+  }
+  if (!is.null(x$selected) && !inherits(x$selected, "delayed_data")) {
+    x$selected <- as.character(x$selected)
+  }
   .select_spec_to_variables(x)
 }
