@@ -37,7 +37,7 @@ is_categorical <- function(min.len, max.len, keep_factors = TRUE, keep_character
   # todo: consider making a function which can exit earlier when max.len > length(unique(x)) < min.len
   #       without a need to compute unique on the whole vector.
   if (missing(max.len) && missing(min.len)) {
-    function(x) is_type(x)
+    is_type
   } else if (!missing(max.len) && missing(min.len)) {
     checkmate::assert_int(max.len, lower = 0)
     function(x) is_type(x) && length(unique(x)) <= max.len
