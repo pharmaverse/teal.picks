@@ -126,7 +126,9 @@ determine.values <- function(x, data) {
   x$selected <- if (!length(x$choices)) {
     NULL
   } else if (is_ranged && is.atomic(x$selected)) {
-    x$selected
+    # snap to the data inside the range; keep the range as typed when no data falls inside it
+    in_range <- x$choices[which(x$choices >= min(x$selected) & x$choices <= max(x$selected))]
+    if (length(in_range)) in_range else x$selected
   } else {
     .determine_selected(x$selected,
       data = stats::setNames(x$choices, x$choices),
