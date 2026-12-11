@@ -125,7 +125,7 @@ determine.values <- function(x, data) {
   x$choices <- .determine_choices(x$choices, data = data) # .determine_* uses names
   x$selected <- if (!length(x$choices)) {
     NULL
-  } else if (is_ranged && is.atomic(x$selected) && length(x$selected) == 2L) {
+  } else if (is_ranged && is.atomic(x$selected)) {
     x$selected
   } else {
     .determine_selected(x$selected,

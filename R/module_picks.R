@@ -489,6 +489,10 @@ picks_srv.picks <- function(id, picks, data) {
   slot_idx <- which(names(old_picks) == slot_name)
   new_picks_unresolved[seq_len(slot_idx - 1)] <- picks_resolved()[seq_len(slot_idx - 1)]
 
+  if (.is_ranged(selected) && !isTRUE(selected[1] <= selected[2])) {
+    showNotification("`min` must be lower than `max`", type = "error")
+    return(NULL)
+  }
   new_picks_unresolved[[slot_idx]]$selected <- selected
 
   resolver_warnings <- character(0)
