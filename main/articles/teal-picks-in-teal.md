@@ -380,6 +380,29 @@ approach supported by
           [3mmultiple=TRUE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE [0m
 
 \
+`# is_categorical() keeps factor and character columns by default. Set keep_characters = FALSE`\
+`# to keep only factors, e.g. to exclude identifiers stored as character (STUDYID, USUBJID)`\
+`# while keeping single-value factors such as AGEU.`\
+[`picks`](https://pharmaverse.github.io/teal.picks/reference/picks.md)`(`\
+`  `[`datasets`](https://pharmaverse.github.io/teal.picks/reference/picks.md)`(``choices ``=`` ``"ADSL"``, selected ``=`` ``"ADSL"``)``,`\
+`  `[`variables`](https://pharmaverse.github.io/teal.picks/reference/picks.md)`(`\
+`    choices  ``=`` `[`is_categorical`](https://pharmaverse.github.io/teal.picks/reference/tidyselectors.md)`(``keep_characters ``=`` ``FALSE``)``,`\
+`    selected ``=`` ``1L``,`\
+`    multiple ``=`` ``TRUE`\
+`  ``)`\
+`)`
+
+      [1m<picks> [0m
+        [1m<datasets> [0m:
+         choices: ADSL
+         selected: ADSL
+          [3mmultiple=FALSE, ordered=FALSE, fixed=TRUE [0m
+        [1m<variables> [0m:
+         choices: <fn>
+         selected: 1L
+          [3mmultiple=TRUE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE [0m
+
+\
 `# Values — select only even ages from the AGE column.`\
 `# Functions passed to values() must carry the "des-delayed" class so the resolver`\
 `# calls them with the column vector rather than treating them as a column predicate.`\

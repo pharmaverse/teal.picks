@@ -9,6 +9,14 @@
   `variable_choices()`
   ([\#156](https://github.com/pharmaverse/teal.picks/issues/156)).
 
+#### Enhancements
+
+- [`is_categorical()`](https://pharmaverse.github.io/teal.picks/reference/tidyselectors.md)
+  gains `keep_factors` and `keep_characters` arguments to select only
+  `factor` or only `character` columns, e.g. to exclude identifiers such
+  as `USUBJID` while keeping single-value factors such as `AGEU`
+  ([\#100](https://github.com/pharmaverse/teal.picks/issues/100)).
+
 #### Miscellaneous
 
 - Use functions in `shinytest2` tests when creating an `AppDriver`.

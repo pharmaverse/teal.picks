@@ -1,12 +1,12 @@
 # `tidyselect` helpers
 
-\#' **\[experimental\]** Predicate functions simplifying `picks`
+**\[experimental\]** Predicate functions simplifying `picks`
 specification.
 
 ## Usage
 
 ``` r
-is_categorical(min.len, max.len)
+is_categorical(min.len, max.len, keep_factors = TRUE, keep_characters = TRUE)
 ```
 
 ## Arguments
@@ -19,6 +19,14 @@ is_categorical(min.len, max.len)
 
   (`integer(1)`) maximal number of unique values
 
+- keep_factors:
+
+  (`logical(1)`) whether to keep `factor` columns
+
+- keep_characters:
+
+  (`logical(1)`) whether to keep `character` columns
+
 ## Value
 
 A `tidyselector` that can be used directly in `choices` or `selected` of
@@ -29,13 +37,6 @@ in
 ## Examples
 
 ``` r
-# select factor column but exclude foreign keys
-variables(choices = is_categorical(min.len = 2, max.len = 10))
-#>  <variables>
-#>    choices: <fn>
-#>    selected: 1L
-#>    multiple=FALSE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE
-
 # Supports tidyselect helpers, e.g. to select all categorical variables with 2 to 10 unique values
 dplyr::select(iris, dplyr::where(is_categorical(2, 10)))
 #>        Species
@@ -203,5 +204,21 @@ resolver(data = list(mtcars = mtcars, iris = iris), x = p)
 #>    <variables>:
 #>      choices: Species
 #>      selected: Species
+#>      multiple=FALSE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE
+
+# Keep only factors, e.g. to exclude identifiers stored as character (STUDYID, USUBJID)
+p <- picks(
+  datasets("ADSL", "ADSL"),
+  variables(is_categorical(keep_characters = FALSE))
+)
+resolver(data = list(ADSL = teal.data::rADSL), x = p)
+#>  <picks>
+#>    <datasets>:
+#>      choices: ADSL
+#>      selected: ADSL
+#>      multiple=FALSE, ordered=FALSE, fixed=TRUE
+#>    <variables>:
+#>      choices: AGEU, SEX, RACE, ETHNIC, COUNTRY, DTHFL, ARM, ARMCD, ACTARM, ACTARMCD, TRT01P, TRT01A, TRT02P, TRT02A, REGION1, STRATA1, STRATA2, BMRKR2, ITTFL, SAFFL, BMEASIFL, BEP01FL, AEWITHFL, EOSSTT, EOTSTT, DCSREAS, DTHCAUS, DTHCAT, LDDTHGR1, ADTHAUT
+#>      selected: AGEU
 #>      multiple=FALSE, ordered=FALSE, fixed=FALSE, allow-clear=FALSE
 ```
