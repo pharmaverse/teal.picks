@@ -97,6 +97,49 @@ describe("as.picks converts choices selected to variables", {
       "variables"
     )
   })
+
+  it("works with delayed variable_choices with subset and eager selected", {
+    choices <- teal.transform::variable_choices("ADSL", subset = c("ARM", "ARMCD"))
+    test <- as.picks(teal.transform::choices_selected(choices = choices, selected = "ARM"))
+
+    expected_choices <- choices$subset
+    class(expected_choices) <- "des-delayed"
+    expect_s3_class(test, "variables")
+    expect_equal(test, variables(choices = expected_choices, selected = "ARM"))
+  })
+
+  it("works with delayed variable_choices without subset and eager selected", {
+    test <- as.picks(teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("ADSL"),
+      selected = c("SEX", "AGE", "RACE")
+    ))
+    expect_s3_class(test, "variables")
+    expect_true(is.function(test$choices))
+    expect_identical(test$selected, c("SEX", "AGE", "RACE"))
+  })
+
+  it("works with delayed variable_choices without subset and without selected", {
+    test <- as.picks(teal.transform::choices_selected(
+      choices = teal.transform::variable_choices("ADSL")
+    ))
+    expect_s3_class(test, "variables")
+    expect_true(is.function(test$choices))
+    expect_null(test$selected)
+  })
+
+  it("works with delayed variable_choices and delayed selected", {
+    choices <- teal.transform::variable_choices("anything", function(data) {
+      names(Filter(is.factor, data))
+    })
+    selected <- teal.transform::first_choice()
+    test <- as.picks(teal.transform::choices_selected(choices = choices, selected = selected))
+
+    expected_choices <- choices$subset
+    expected_selected <- selected(choices)$subset
+    class(expected_choices) <- "des-delayed"
+    class(expected_selected) <- "des-delayed"
+    expect_equal(test, variables(choices = expected_choices, expected_selected))
+  })
 })
 
 describe("as.picks does not throw warning with quiet = TRUE", {
