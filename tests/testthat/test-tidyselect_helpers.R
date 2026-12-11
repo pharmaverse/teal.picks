@@ -100,6 +100,10 @@ describe("is_categorical argument validation", {
   it("both min.len and max.len: rejects when min.len > max.len", {
     expect_error(is_categorical(min.len = 5L, max.len = 2L))
   })
+
+  it("returns error when both keep_factors and keep_characters are FALSE", {
+    expect_error(is_categorical(keep_factors = FALSE, keep_characters = FALSE))
+  })
 })
 
 describe("is_categorical returns a subsetting function", {
@@ -145,6 +149,41 @@ describe("is_categorical returns a subsetting function", {
     )
     out <- resolver(data = list(df = df), x = my_picks)
     expect_identical(out$variables$choices, c(small_factor_column = "small_factor_column"))
+  })
+
+  it("works with keep_characters = FALSE: keeps only factor columns", {
+    result_function <- is_categorical(keep_characters = FALSE)
+    expect_true(result_function(factor(c("a", "b"))))
+    expect_false(result_function(c("a", "b")))
+  })
+
+  it("works with keep_factors = FALSE: keeps only character columns", {
+    result_function <- is_categorical(keep_factors = FALSE)
+    expect_true(result_function(c("a", "b")))
+    expect_false(result_function(factor(c("a", "b"))))
+  })
+
+  it("keep_characters = FALSE excludes character identifiers but keeps single-value factors in picks", {
+    df <- data.frame(
+      USUBJID = c("id-1", "id-2", "id-3"),
+      AGEU = factor(c("YEARS", "YEARS", "YEARS")),
+      SEX = factor(c("F", "M", "F")),
+      AGE = c(30, 40, 50)
+    )
+    my_picks <- picks(
+      datasets(choices = "df", selected = "df"),
+      variables(is_categorical(keep_characters = FALSE), multiple = TRUE)
+    )
+    out <- resolver(data = list(df = df), x = my_picks)
+    expect_identical(out$variables$choices, c(AGEU = "AGEU", SEX = "SEX"))
+  })
+
+  it("works with tidyselect::where()", {
+    df <- data.frame(id = c("a", "b"), grp = factor(c("x", "y")))
+    expect_identical(
+      names(dplyr::select(df, tidyselect::where(is_categorical(keep_characters = FALSE)))),
+      "grp"
+    )
   })
 })
 

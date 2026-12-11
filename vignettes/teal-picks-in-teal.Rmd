@@ -240,6 +240,18 @@ picks(
   )
 )
 
+# is_categorical() keeps factor and character columns by default. Set keep_characters = FALSE
+# to keep only factors, e.g. to exclude identifiers stored as character (STUDYID, USUBJID)
+# while keeping single-value factors such as AGEU.
+picks(
+  datasets(choices = "ADSL", selected = "ADSL"),
+  variables(
+    choices  = is_categorical(keep_characters = FALSE),
+    selected = 1L,
+    multiple = TRUE
+  )
+)
+
 # Values — select only even ages from the AGE column.
 # Functions passed to values() must carry the "des-delayed" class so the resolver
 # calls them with the column vector rather than treating them as a column predicate.
