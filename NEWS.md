@@ -7,6 +7,7 @@
 ### Enhancements
 
 * `is_categorical()` gains `keep_factors` and `keep_characters` arguments to select only `factor` or only `character` columns, e.g. to exclude identifiers such as `USUBJID` while keeping single-value factors such as `AGEU` (#100).
+* `merge_srv()` and `tm_merge()` gain a `keep` argument to preserve extra columns of the merged datasets (#99).
 
 ### Miscellaneous
 
