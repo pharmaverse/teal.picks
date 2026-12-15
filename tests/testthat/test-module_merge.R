@@ -1378,3 +1378,259 @@ describe("merge_srv keeps", {
       expect_warning("cartesian")
   })
 })
+
+describe("merge_srv keep argument", {
+  keep_data <- function() {
+    data <- within(teal.data::teal_data(), {
+      adsl <- data.frame(
+        studyid = "A", usubjid = c("1", "2", "3"),
+        age = c(30, 40, 50), sex = c("F", "M", "F"), country = c("ES", "CH", "US")
+      )
+      adae <- data.frame(
+        studyid = "A", usubjid = c("1", "1", "2"),
+        aeterm = c("x", "y", "z"), age = c(31, 31, 41)
+      )
+      adlb <- data.frame(studyid = "A", usubjid = c("1", "3"), lbval = c(1.5, 2.5))
+    })
+    teal.data::join_keys(data) <- teal.data::join_keys(
+      teal.data::join_key("adsl", "adsl", c("studyid", "usubjid")),
+      teal.data::join_key("adae", "adae", c("studyid", "usubjid", "aeterm")),
+      teal.data::join_key("adlb", "adlb", c("studyid", "usubjid")),
+      teal.data::join_key("adsl", "adae", c("studyid", "usubjid")),
+      teal.data::join_key("adsl", "adlb", c("studyid", "usubjid"))
+    )
+    data
+  }
+
+  run_merge <- function(selectors, keep, ...) {
+    shiny::withReactiveDomain(
+      domain = shiny::MockShinySession$new(),
+      expr = merge_srv(id = "test", data = shiny::reactive(keep_data()), selectors = selectors, keep = keep, ...)
+    )
+  }
+
+  it("throws when keep isn't a list of picks or reactives", {
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    expect_error(run_merge(selectors, keep = list(b = "age")), "keep")
+    expect_error(run_merge(selectors, keep = picks(datasets("adsl", "adsl"))), "keep")
+  })
+
+  it("merges unnamed keep", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(
+        picks(datasets("adsl", "adsl"), variables("sex", "sex")),
+        shiny::reactive(picks(datasets("adsl", "adsl"), variables("country", "country")))
+      )
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex", "country"))
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("merges keep with duplicated names", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(
+        b = picks(datasets("adsl", "adsl"), variables("sex", "sex")),
+        b = picks(datasets("adsl", "adsl"), variables("country", "country"))
+      )
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex", "country"))
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("allows keep names used in selectors", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(a = picks(datasets("adsl", "adsl"), variables("sex", "sex")))
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex"))
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("doesn't mix kept selections with selectors named like internal keep names", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(
+      a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))),
+      .keep = shiny::reactive(picks(datasets("adsl", "adsl"), variables("sex", "sex")))
+    )
+    out <- run_merge(
+      selectors,
+      keep = list(picks(datasets("adsl", "adsl"), variables("country", "country")))
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex", "country"))
+    expect_identical(out$variables(), list(a = "age", .keep = "sex"))
+  })
+
+  it("keeps all columns of a dataset with a static picks resolved against data", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(all = picks(
+        datasets("adsl", "adsl"),
+        variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
+      ))
+    )
+    expect_identical(out$data()$anl, keep_data()$adsl)
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("keeps columns of a reactive picks", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(extra = shiny::reactive(picks(datasets("adsl", "adsl"), variables("country", "country"))))
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "country"))
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("doesn't change merged data when keep is empty", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    without_keep <- shiny::withReactiveDomain(
+      domain = shiny::MockShinySession$new(),
+      expr = merge_srv(id = "test", data = shiny::reactive(keep_data()), selectors = selectors)
+    )
+    with_keep <- run_merge(selectors, keep = list())
+    expect_identical(with_keep$data()$anl, without_keep$data()$anl)
+    expect_identical(with_keep$variables(), without_keep$variables())
+  })
+
+  it("ignores values of keep (rows are not filtered)", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(extra = shiny::reactive(
+        picks(datasets("adsl", "adsl"), variables("sex", "sex"), values("F", "F"))
+      ))
+    )
+    expect_identical(nrow(out$data()$anl), 3L)
+    expect_identical(out$data()$anl$sex, c("F", "M", "F"))
+    expect_no_match(teal.code::get_code(out$data()), "filter")
+  })
+
+  it("selectors values still filter rows when keep is set", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(
+      picks(datasets("adsl", "adsl"), variables("sex", "sex"), values("F", "F"))
+    ))
+    out <- run_merge(
+      selectors,
+      keep = list(extra = picks(datasets("adsl", "adsl"), variables("country", "country")))
+    )
+    expect_identical(out$data()$anl$country, c("ES", "US"))
+  })
+
+  it("ignores keep on datasets not selected in selectors (no extra join)", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(lb = shiny::reactive(picks(datasets("adlb", "adlb"), variables("lbval", "lbval"))))
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age"))
+    expect_identical(nrow(out$data()$anl), 3L)
+    expect_no_match(teal.code::get_code(out$data()), "join")
+    expect_named(out$variables(), "a")
+  })
+
+  it("doesn't duplicate a column selected in both selectors and keep", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    out <- run_merge(
+      selectors,
+      keep = list(extra = shiny::reactive(
+        picks(datasets("adsl", "adsl"), variables(c("age", "sex"), c("age", "sex"), multiple = TRUE))
+      ))
+    )
+    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex"))
+    expect_identical(out$variables(), list(a = "age"))
+  })
+
+  it("renames kept columns duplicated across datasets and gives priority to selectors names", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(
+      a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))),
+      b = shiny::reactive(picks(datasets("adae", "adae"), variables("aeterm", "aeterm")))
+    )
+    out <- run_merge(
+      selectors,
+      keep = list(ae_all = picks(
+        datasets("adae", "adae"),
+        variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
+      )),
+      join_fun = "dplyr::left_join"
+    )
+    anl <- out$data()$anl
+    expect_setequal(colnames(anl), c("studyid", "usubjid", "age", "aeterm", "age_adae"))
+    expect_identical(out$variables(), list(a = "age", b = "aeterm"))
+    expect_identical(anl$age_adae, c(31, 31, 41, NA))
+    expect_identical(anl$age, c(30, 30, 40, 50))
+  })
+
+  it("keeps all columns of every merged dataset", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(
+      a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))),
+      b = shiny::reactive(picks(datasets("adae", "adae"), variables("aeterm", "aeterm")))
+    )
+    everything_of <- function(dataname) {
+      picks(
+        datasets(dataname, dataname),
+        variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
+      )
+    }
+    out <- run_merge(
+      selectors,
+      keep = list(sl = everything_of("adsl"), ae = everything_of("adae")),
+      join_fun = "dplyr::inner_join"
+    )
+    expect_setequal(
+      colnames(out$data()$anl),
+      c("studyid", "usubjid", "age", "sex", "country", "aeterm", "age_adae")
+    )
+    expect_identical(nrow(out$data()$anl), 3L)
+    expect_identical(out$variables(), list(a = "age", b = "aeterm"))
+  })
+
+  it("doesn't change join_keys of output_name", {
+    shiny::reactiveConsole(TRUE)
+    on.exit(shiny::reactiveConsole(FALSE))
+    selectors <- list(
+      a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))),
+      b = shiny::reactive(picks(datasets("adae", "adae"), variables("aeterm", "aeterm")))
+    )
+    without_keep <- run_merge(selectors, keep = list())
+    with_keep <- run_merge(
+      selectors,
+      keep = list(extra = picks(datasets("adsl", "adsl"), variables("sex", "sex")))
+    )
+    expect_identical(
+      teal.data::join_keys(with_keep$data())[["anl"]],
+      teal.data::join_keys(without_keep$data())[["anl"]]
+    )
+  })
+})
