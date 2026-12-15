@@ -4,7 +4,13 @@
 \alias{.merge_summary_list}
 \title{Analyse selectors and concludes a merge parameters}
 \usage{
-.merge_summary_list(selectors, join_keys, output_name)
+.merge_summary_list(selectors, join_keys, output_name, keep = list())
+}
+\arguments{
+\item{keep}{(\verb{named list} of \code{picks}) resolved \code{picks} whose variables are added to \code{ANL}.
+Only datasets selected in \code{selectors} are considered and \code{values} are ignored. They are
+silently appended after \code{selectors} (with internal names) so \code{selectors} variables have
+priority when renaming.}
 }
 \value{
 list containing:

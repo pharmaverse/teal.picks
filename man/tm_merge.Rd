@@ -4,13 +4,24 @@
 \alias{tm_merge}
 \title{Merge module}
 \usage{
-tm_merge(label = "merge-module", picks, transformators = list())
+tm_merge(label = "merge-module", picks, keep = list(), transformators = list())
 }
 \arguments{
 \item{label}{(\code{character(1)}) Label shown in the navigation item for the module or module group.
 For \code{modules()} defaults to \code{"root"}. See \code{Details}.}
 
-\item{picks}{(\code{list} of \code{picks})}
+\item{picks}{(\code{list} of \code{picks}) Selection to be used for merging.}
+
+\item{keep}{(\code{list}) Extra columns to preserve in the merged dataset. Each element can be:
+\itemize{
+\item A \code{picks} object (resolved against \code{data} inside \code{merge_srv}), e.g.
+\code{picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything()))}
+\item A \code{reactive} expression returning a resolved \code{picks} object
+}
+
+Kept selections only add columns: their \code{values()} are ignored (no rows are filtered) and
+datasets not selected in \code{picks} are ignored (no extra datasets are joined).
+Default is \code{list()} which keep nothing extra.}
 
 \item{transformators}{(\code{list} of \code{teal_transform_module}) that will be applied to transform module's data input.
 To learn more check \code{vignette("transform-input-data", package = "teal")}.}
@@ -44,6 +55,18 @@ app <- init(
               selected = "Sepal.Length"
             ),
             values()
+          )
+        )
+      ),
+      tm_merge(
+        label = "keep all columns",
+        picks = list(
+          a = picks(datasets("iris", "iris"), variables(multiple = TRUE))
+        ),
+        keep = list(
+          all = picks(
+            datasets("iris", "iris"),
+            variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
           )
         )
       )

@@ -31,10 +31,8 @@
 #'   - A `reactive` expression returning a resolved `picks` object
 #'
 #'   Kept selections only add columns: their `values()` are ignored (no rows are filtered) and
-#'   datasets not selected in `selectors` are ignored (no extra datasets are joined).
-#'   Kept columns follow the same renaming rules as `selectors`, but variables of `selectors` keep
-#'   their names in case of conflict. Names are ignored and kept columns are not returned in
-#'   `variables`. Default is `list()` (keep nothing extra).
+#'   datasets not selected in `picks` are ignored (no extra datasets are joined).
+#'   Default is `list()` which keep nothing extra.
 #'
 #' @return A `list` with two reactive elements:
 #'  - `data`A `reactive` returning a [teal.data::teal_data] object containing the merged dataset.

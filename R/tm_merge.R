@@ -3,9 +3,8 @@
 #' Example [`teal::module`] containing interactive inputs and displaying results of merge.
 #'
 #' @inheritParams teal::module
-#' @param picks (`list` of `picks`)
-#' @param keep (`list` of `picks`) Extra columns to preserve in the merged dataset without
-#'   rendering inputs for them. See `keep` in [merge_srv()]. Default is `list()`.
+#' @param picks (`list` of `picks`) Selection to be used for merging.
+#' @inheritParams merge_srv
 #' @return A `teal::module` object that merges datasets based on user selections and displays the results.
 #' @examples
 #' library(teal)
@@ -36,7 +35,7 @@
 #'       tm_merge(
 #'         label = "keep all columns",
 #'         picks = list(
-#'           a = picks(datasets("iris", "iris"), variables())
+#'           a = picks(datasets("iris", "iris"), variables(multiple = TRUE))
 #'         ),
 #'         keep = list(
 #'           all = picks(
@@ -53,7 +52,7 @@
 #' }
 #'
 #' @export
-tm_merge <- function(label = "merge-module", keep = list(), picks, transformators = list()) {
+tm_merge <- function(label = "merge-module", picks, keep = list(), transformators = list()) {
   checkmate::assert_list(keep, types = "picks")
   teal::module(
     label = label,
