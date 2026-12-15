@@ -269,7 +269,10 @@ picks_srv.picks <- function(id, picks, data) {
 
 .pick_ui <- function(id) {
   ns <- shiny::NS(id)
-  uiOutput(ns("selected_container"))
+  htmltools::tagList(
+    uiOutput(ns("selected_container")),
+    uiOutput(ns("range_validation"))
+  )
 }
 
 .pick_srv <- function(id, pick_type, choices, selected, data, args) {
@@ -342,8 +345,15 @@ picks_srv.picks <- function(id, picks, data) {
     }) |> bindEvent(choices(), ignoreNULL = FALSE) # never change on selected()
 
     # for numeric / date / posixct range
+    range_valid <- shiny::reactive(isTRUE(input$range[1] <= input$range[2]))
+    output$range_validation <- renderUI({
+      shiny::req(.is_ranged(choices()), input$range)
+      shiny::validate(shiny::need(range_valid(), "`min` must be lower than `max`"))
+    })
+
     range_debounced <- shiny::reactive(input$range) |> debounce(1000)
     shiny::observeEvent(range_debounced(), {
+      shiny::req(range_valid())
       new_value <- input$range
       if (inherits(choices(), "POSIXct")) {
         new_value <- as.POSIXct(new_value)
@@ -489,9 +499,6 @@ picks_srv.picks <- function(id, picks, data) {
   slot_idx <- which(names(old_picks) == slot_name)
   new_picks_unresolved[seq_len(slot_idx - 1)] <- picks_resolved()[seq_len(slot_idx - 1)]
 
-  if (.is_ranged(selected)) {
-    selected <- ranged(selected[1], selected[2])
-  }
   new_picks_unresolved[[slot_idx]]$selected <- selected
 
   resolver_warnings <- character(0)

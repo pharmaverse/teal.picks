@@ -3,6 +3,7 @@
 ### Bug fixes
 
 * `as.picks()` no longer corrupts `choices_selected` containing delayed data such as `variable_choices()` (#156).
+* A range selected in `values(ranged())` that matches no data is kept as a filter instead of being dropped (#44).
 
 ### Enhancements
 
