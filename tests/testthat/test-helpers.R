@@ -144,24 +144,55 @@ describe("ensure_picks_datasets", {
   it("throws error when duplicated pick of the same class", {
     expect_error(ensure_picks_datasets(datasets("ADSL", "ADSL"), x = variables("SEX", "SEX"), variables("SEX")))
   })
+
   it("Reuse the dataset from x if it is a picks", {
     out <- ensure_picks_datasets("ADTTE", x = picks(datasets("ADSL", "ADSL"), variables("SEX")))
     expect_equal(out$datasets$selected, "ADSL")
     expect_length(out, 2)
   })
+
   it("Appends correctly extra picks", {
     out <- ensure_picks_datasets(datasets("ADSL", "ADSL"), x = variables("SEX", "SEX"), values(c("F", "M"), "F"))
     expect_length(out, 3)
   })
+
   it("Keeps the original dataset if x is not a picks", {
     out <- ensure_picks_datasets(datasets("ADSL", "ADSL"), x = variables("SEX", "SEX"))
     expect_length(out, 2)
     expect_equal(out$datasets$selected, "ADSL")
   })
+
   it("Keeps the original dataset if x is picks without datasets", {
     out <- ensure_picks_datasets(datasets("ADSL", "ADSL"), x = picks(variables("SEX", "SEX"), check_dataset = FALSE))
     expect_equal(out$datasets$selected, "ADSL")
     expect_length(out, 2)
+  })
+
+  it("returns itself when it is already a pick object with dataset", {
+    out <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(out, picks(datasets("dataset", "dataset"), variables(letters)))
+  })
+
+  it("fills the dataset element when it receives a picks object", {
+    out <- ensure_picks_datasets(datasets = datasets("else", "else"), picks(variables(letters), check_dataset = FALSE))
+    expect_equal(out, picks(datasets("else", "else"), variables(letters)))
+  })
+
+  it("creates a pick object with dataset", {
+    out <- ensure_picks_datasets(datasets = datasets("else"), datasets("dataset"))
+    expect_equal(out, picks(datasets("dataset")))
+  })
+
+  it("creates a pick object with dataset and variables", {
+    out <- ensure_picks_datasets(datasets = datasets("else"), picks(datasets("dataset", "dataset"), variables(letters)))
+    expect_equal(out, picks(datasets("dataset", "dataset"), variables(letters)))
+  })
+
+  it("throws an error when arguments are not supported", {
+    expect_error(
+      ensure_picks_datasets(datasets = datasets("else"), "unsupported_argument"),
+      "Assertion on 'x' failed"
+    )
   })
 })
 

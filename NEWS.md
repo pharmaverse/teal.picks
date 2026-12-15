@@ -1,4 +1,13 @@
-# teal.picks 0.3.1.9002
+# teal.picks 0.3.1.9003
+
+### Bug fixes
+
+* `as.picks()` no longer corrupts `choices_selected` containing delayed data such as `variable_choices()` (#156).
+* A range selected in `values(ranged())` that matches no data is kept as a filter instead of being dropped (#44).
+
+### Enhancements
+
+* `is_categorical()` gains `keep_factors` and `keep_characters` arguments to select only `factor` or only `character` columns, e.g. to exclude identifiers such as `USUBJID` while keeping single-value factors such as `AGEU` (#100).
 
 ### Enhancements
 
@@ -7,6 +16,7 @@
 ### Miscellaneous
 
 * Use functions in `shinytest2` tests when creating an `AppDriver`.
+* Add minimal height to empty summary picks to integrate better in UI (#150).
 * teal.picks has moved to the pharmaverse GitHub organisation: https://github.com/pharmaverse/teal.picks.
 * Appsilon becomes a core contributor and joins F. Hoffmann-La Roche AG as a copyright holder of teal.picks, working alongside the wider contributor community.
 
