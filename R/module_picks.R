@@ -346,18 +346,14 @@ picks_srv.picks <- function(id, picks, data) {
 
     # for numeric / date / posixct range
     range_valid <- shiny::reactive(isTRUE(input$range[1] <= input$range[2]))
-
     output$range_validation <- renderUI({
       shiny::req(.is_ranged(choices()), input$range)
-      validate(need(range_valid(), "`min` must be lower than `max`"))
-      NULL
+      shiny::validate(shiny::need(range_valid(), "`min` must be lower than `max`"))
     })
 
     range_debounced <- shiny::reactive(input$range) |> debounce(1000)
     shiny::observeEvent(range_debounced(), {
-      if (!range_valid()) {
-        return(NULL)
-      }
+      shiny::req(range_valid())
       new_value <- input$range
       if (inherits(choices(), "POSIXct")) {
         new_value <- as.POSIXct(new_value)

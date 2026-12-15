@@ -1139,7 +1139,7 @@ describe("picks_srv resolves picks interactively", {
 
   it("setting picks_resolved$selected outside of range adjust to the available range")
 
-  it("range in range input matching no data is kept without warning, min > max is rejected (#44)", {
+  it("range in range input matching no data is kept without warning (#44)", {
     test_picks <- picks(
       datasets(choices = c(iris = "iris"), selected = "iris"),
       variables(choices = c(Sepal.Length = "Sepal.Length"), selected = "Sepal.Length"),
@@ -1155,11 +1155,26 @@ describe("picks_srv resolves picks interactively", {
           session$elapse(1001)
         })
         expect_identical(unclass(picks_resolved()$values$selected), c(120, 169))
+      }
+    )
+  })
 
-        session$setInputs(`values-range` = c(120, 69))
+  it("range in range input with min > max shows an error and keeps the previous range", {
+    test_picks <- picks(
+      datasets(choices = c(iris = "iris"), selected = "iris"),
+      variables(choices = c(Sepal.Length = "Sepal.Length"), selected = "Sepal.Length"),
+      values(ranged())
+    )
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = test_picks, data = shiny::reactive(list(iris = iris))),
+      expr = {
+        session$flushReact()
+        previous <- picks_resolved()$values$selected
+        session$setInputs(`values-range` = c(7, 5))
         session$elapse(1001)
         expect_error(output[["values-range_validation"]], "`min` must be lower than `max`")
-        expect_identical(unclass(picks_resolved()$values$selected), c(120, 169))
+        expect_identical(picks_resolved()$values$selected, previous)
       }
     )
   })
