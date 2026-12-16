@@ -42,12 +42,13 @@ functions. By default, elements are wrapped in a package-specific drop-down.}
 
 \item{data}{(\code{reactive}) Reactive expression returning the data object to be used for populating choices}
 
-\item{clip_fixed}{(\code{logical(1)}) if \code{TRUE}, omit fixed picks from the collapsed badge summary.
-The tooltip still shows the full selection. If every pick is fixed, the current full summary is
-kept so the badge is not blank. For a single \code{picks} object, defaults to \code{FALSE}.
-For a list, defaults to \code{NA}: clip fixed picks in every element unless the fixed dataset
-picks select multiple distinct datasets across the list. \code{TRUE} or \code{FALSE} overrides this
-automatic choice for all elements.}
+\item{clip_fixed}{(\code{logical(1)}) if \code{TRUE}, omit fixed dataset prefixes from the collapsed
+badge summary (dataset picks with one resolved choice are also treated as fixed).
+Variables remain visible even when fixed, dataset-only summaries are left unchanged, and
+the tooltip still shows the full selection. For a single \code{picks} object, defaults to \code{FALSE}.
+For a list, defaults to \code{NA}: clip dataset prefixes in every element unless fixed dataset
+picks (including those with one resolved choice) select multiple distinct datasets across
+the list. \code{TRUE} or \code{FALSE} overrides this automatic choice for all elements.}
 }
 \value{
 \itemize{

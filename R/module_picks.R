@@ -23,12 +23,13 @@
 #' @param picks (`picks` or `list`) object created by `picks()` or a named list of such objects
 #' @param container (`character(1)` or `function`) UI container type. Can be one of `htmltools::tags`
 #' functions. By default, elements are wrapped in a package-specific drop-down.
-#' @param clip_fixed (`logical(1)`) if `TRUE`, omit fixed picks from the collapsed badge summary.
-#' The tooltip still shows the full selection. If every pick is fixed, the current full summary is
-#' kept so the badge is not blank. For a single `picks` object, defaults to `FALSE`.
-#' For a list, defaults to `NA`: clip fixed picks in every element unless the fixed dataset
-#' picks select multiple distinct datasets across the list. `TRUE` or `FALSE` overrides this
-#' automatic choice for all elements.
+#' @param clip_fixed (`logical(1)`) if `TRUE`, omit fixed dataset prefixes from the collapsed
+#' badge summary (dataset picks with one resolved choice are also treated as fixed).
+#' Variables remain visible even when fixed, dataset-only summaries are left unchanged, and
+#' the tooltip still shows the full selection. For a single `picks` object, defaults to `FALSE`.
+#' For a list, defaults to `NA`: clip dataset prefixes in every element unless fixed dataset
+#' picks (including those with one resolved choice) select multiple distinct datasets across
+#' the list. `TRUE` or `FALSE` overrides this automatic choice for all elements.
 #' @param data (`reactive`) Reactive expression returning the data object to be used for populating choices
 #'
 #' @return
@@ -136,8 +137,12 @@ picks_srv.list <- function(id = "", picks, data, clip_fixed = NA) {
   checkmate::assert_string(id, null.ok = TRUE)
   checkmate::assert_flag(clip_fixed, na.ok = TRUE)
   if (is.na(clip_fixed)) {
-    fixed_datasets <- Filter(is_pick_fixed, lapply(Filter(length, picks), `[[`, "datasets"))
-    datanames <- lapply(fixed_datasets, function(x) determine(x, shiny::isolate(data()))$x$selected)
+    resolved_datasets <- lapply(
+      lapply(Filter(length, picks), `[[`, "datasets"),
+      function(x) determine(x, shiny::isolate(data()))$x
+    )
+    fixed_datasets <- Filter(.is_fixed_dataset, resolved_datasets)
+    datanames <- lapply(fixed_datasets, `[[`, "selected")
     clip_fixed <- length(unique(unlist(datanames))) <= 1L
   }
   if (identical(trimws(id), "")) {
@@ -179,12 +184,8 @@ picks_srv.picks <- function(id, picks, data, clip_fixed = FALSE) {
 
     badge <- shiny::reactive({
       resolved <- picks_resolved()
-      # Drop fixed picks unless every pick is fixed, so the badge is not blank.
-      if (clip_fixed) {
-        unfixed <- !vapply(picks, is_pick_fixed, logical(1))
-        if (any(unfixed)) {
-          resolved <- resolved[unfixed]
-        }
+      if (clip_fixed && length(resolved) > 1L && .is_fixed_dataset(resolved$datasets)) {
+        resolved <- resolved[names(resolved) != "datasets"]
       }
       lapply(
         resolved,
@@ -290,6 +291,10 @@ picks_srv.picks <- function(id, picks, data, clip_fixed = FALSE) {
 
     picks_resolved
   })
+}
+
+.is_fixed_dataset <- function(x) {
+  is_pick_fixed(x) || length(x$choices) == 1L
 }
 
 .pick_ui <- function(id) {

@@ -1302,52 +1302,64 @@ describe("clip_fixed badge summary", {
     )
   })
 
-  it("omits a fixed dataset or variable from the summary but keeps the tooltip", {
+  it("omits fixed and single-choice dataset prefixes while keeping variables and tooltip", {
     cases <- list(
-      list(
-        picks = picks(
-          datasets("iris", "iris"),
-          variables(c("Species", "Sepal.Length"), selected = "Species")
-        ),
-        has = "Species",
-        lacks = "iris"
+      fixed = picks(
+        datasets("iris", "iris"),
+        variables(c("Species", "Sepal.Length"), selected = "Species")
       ),
-      list(
-        picks = picks(
-          datasets(c("iris", "mtcars"), selected = "iris"),
-          variables("Species")
-        ),
-        has = "iris",
-        lacks = "Species"
+      single = suppressWarnings(
+        picks(datasets(), variables(c("Species", "Sepal.Length"), selected = "Species")),
+        classes = "picks_delayed"
+      ),
+      fixed_var = picks(
+        datasets(c("iris", "mtcars"), selected = "iris"),
+        variables("Species")
       )
     )
-    for (case in cases) {
+    for (name in names(cases)) {
+      case_data <- if (name == "single") list(iris = iris) else test_data
       shiny::testServer(
         picks_srv,
-        args = list(id = "test", picks = case$picks, data = shiny::reactive(test_data), clip_fixed = TRUE),
+        args = list(id = "test", picks = cases[[name]], data = shiny::reactive(case_data), clip_fixed = TRUE),
         expr = {
           parts <- summary_from(output$summary$html)
-          expect_match(parts$body, case$has)
-          expect_no_match(parts$body, case$lacks)
+          expect_match(parts$body, "Species")
+          if (name == "fixed_var") {
+            expect_match(parts$body, "iris")
+          } else {
+            expect_no_match(parts$body, "iris")
+          }
           expect_identical(parts$title, tooltip)
         }
       )
     }
   })
 
-  it("keeps the current full summary when every pick is fixed", {
-    test_picks <- picks(
+  it("clips the dataset prefix when every pick is fixed and leaves dataset-only summaries unchanged", {
+    locked_picks <- picks(
       datasets("iris", "iris"),
       variables("Species")
     )
     shiny::testServer(
       picks_srv,
-      args = list(id = "test", picks = test_picks, data = shiny::reactive(test_data), clip_fixed = TRUE),
+      args = list(id = "test", picks = locked_picks, data = shiny::reactive(test_data), clip_fixed = TRUE),
+      expr = {
+        parts <- summary_from(output$summary$html)
+        expect_no_match(parts$body, "iris")
+        expect_match(parts$body, "Species")
+        expect_identical(parts$title, tooltip)
+      }
+    )
+
+    dataset_only <- picks(datasets("iris", "iris"))
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = dataset_only, data = shiny::reactive(test_data), clip_fixed = TRUE),
       expr = {
         parts <- summary_from(output$summary$html)
         expect_match(parts$body, "iris")
-        expect_match(parts$body, "Species")
-        expect_identical(parts$title, tooltip)
+        expect_identical(parts$title, "datasets: iris")
       }
     )
   })
@@ -1378,9 +1390,24 @@ describe("clip_fixed badge summary", {
             parts <- summary_from(output[[paste0(name, "-summary")]]$html)
             grepl(fixed_labels[[name]], parts$body, fixed = TRUE)
           }, logical(1))
-          expect_identical(unname(visible), rep(!case$clipped, 3L))
+          expect_identical(unname(visible), c(!case$clipped, !case$clipped, TRUE))
         }
       )
     }
+  })
+
+  it("clips single-choice dynamic datasets in a list and keeps ~ for empty variables", {
+    test_picks <- list(facet = picks(datasets(), variables(selected = NULL)))
+    shiny::testServer(
+      function(input, output, session) {
+        picks_srv(picks = test_picks, data = shiny::reactive(list(iris = iris)))
+      },
+      expr = {
+        parts <- summary_from(output[["facet-summary"]]$html)
+        expect_no_match(parts$body, "iris")
+        expect_match(parts$body, "~")
+        expect_identical(parts$title, "datasets: iris\nvariables: ~")
+      }
+    )
   })
 })
