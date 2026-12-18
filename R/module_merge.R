@@ -498,7 +498,13 @@ merge_srv <- function(id,
     function(x) length(x$datasets$selected) && all(x$datasets$selected %in% selected_datanames),
     keep
   )
-  lapply(keep, function(x) x[names(x) != "values"])
+  keep <- lapply(keep, function(x) x[names(x) != "values"])
+  # Internal unique names: no clash with `selectors` names nor among themselves
+  names(keep) <- utils::tail(
+    make.unique(c(names(selectors), rep(".keep", length(keep))), sep = "_"),
+    length(keep)
+  )
+  keep
 }
 
 .fk <- function(x, dataname) {
