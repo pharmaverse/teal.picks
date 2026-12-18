@@ -16,11 +16,11 @@ picks_ui(id, picks, container = "badge_dropdown")
 
 \method{picks_ui}{picks}(id, picks, container = "badge_dropdown")
 
-picks_srv(id, picks, data)
+picks_srv(id, picks, data, clip_fixed)
 
-\method{picks_srv}{list}(id = "", picks, data)
+\method{picks_srv}{list}(id = "", picks, data, clip_fixed = NA)
 
-\method{picks_srv}{picks}(id, picks, data)
+\method{picks_srv}{picks}(id, picks, data, clip_fixed = FALSE)
 }
 \arguments{
 \item{id}{(\code{character(1)}) Shiny module ID. Required when \code{picks} is a single \code{picks} object.
@@ -41,6 +41,14 @@ all of them with a single \code{picks_srv()} call.
 functions. By default, elements are wrapped in a package-specific drop-down.}
 
 \item{data}{(\code{reactive}) Reactive expression returning the data object to be used for populating choices}
+
+\item{clip_fixed}{(\code{logical(1)}) if \code{TRUE}, omit fixed dataset prefixes from the collapsed
+badge summary (dataset picks with one resolved choice are also treated as fixed).
+Variables remain visible even when fixed, dataset-only summaries are left unchanged, and
+the tooltip still shows the full selection. For a single \code{picks} object, defaults to \code{FALSE}.
+For a list, defaults to \code{NA}: clip dataset prefixes in every element unless fixed dataset
+picks (including those with one resolved choice) select multiple distinct datasets across
+the list. \code{TRUE} or \code{FALSE} overrides this automatic choice for all elements.}
 }
 \value{
 \itemize{

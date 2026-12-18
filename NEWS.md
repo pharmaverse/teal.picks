@@ -3,11 +3,13 @@
 ### Bug fixes
 
 * `as.picks()` no longer corrupts `choices_selected` containing delayed data such as `variable_choices()` (#156).
+* A range selected in `values(ranged())` that matches no data is kept as a filter instead of being dropped (#44).
 
 ### Enhancements
 
 * `is_categorical()` gains `keep_factors` and `keep_characters` arguments to select only `factor` or only `character` columns, e.g. to exclude identifiers such as `USUBJID` while keeping single-value factors such as `AGEU` (#100).
 * `merge_srv()` and `tm_merge()` gain a `keep` argument to preserve extra columns of the merged datasets (#99).
+* `picks_srv()` gains `clip_fixed` to omit fixed dataset prefixes (including dataset picks with one resolved choice) from the collapsed badge summary while keeping variables visible. For lists, clipping is automatic unless fixed dataset picks select multiple distinct datasets. The tooltip still shows the full selection, and dataset-only summaries are left unchanged (#144).
 
 ### Miscellaneous
 

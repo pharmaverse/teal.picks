@@ -23,6 +23,13 @@
 #' @param picks (`picks` or `list`) object created by `picks()` or a named list of such objects
 #' @param container (`character(1)` or `function`) UI container type. Can be one of `htmltools::tags`
 #' functions. By default, elements are wrapped in a package-specific drop-down.
+#' @param clip_fixed (`logical(1)`) if `TRUE`, omit fixed dataset prefixes from the collapsed
+#' badge summary (dataset picks with one resolved choice are also treated as fixed).
+#' Variables remain visible even when fixed, dataset-only summaries are left unchanged, and
+#' the tooltip still shows the full selection. For a single `picks` object, defaults to `FALSE`.
+#' For a list, defaults to `NA`: clip dataset prefixes in every element unless fixed dataset
+#' picks (including those with one resolved choice) select multiple distinct datasets across
+#' the list. `TRUE` or `FALSE` overrides this automatic choice for all elements.
 #' @param data (`reactive`) Reactive expression returning the data object to be used for populating choices
 #'
 #' @return
@@ -118,16 +125,26 @@ picks_ui.picks <- function(id, picks, container = "badge_dropdown") {
 
 #' @rdname picks_module
 #' @export
-picks_srv <- function(id, picks, data) {
+picks_srv <- function(id, picks, data, clip_fixed) {
   checkmate::assert_class(data, "reactive")
   UseMethod("picks_srv", picks)
 }
 
 #' @rdname picks_module
 #' @export
-picks_srv.list <- function(id = "", picks, data) {
+picks_srv.list <- function(id = "", picks, data, clip_fixed = NA) {
   checkmate::assert_named(picks, type = "unique")
   checkmate::assert_string(id, null.ok = TRUE)
+  checkmate::assert_flag(clip_fixed, na.ok = TRUE)
+  if (is.na(clip_fixed)) {
+    resolved_datasets <- lapply(
+      lapply(Filter(length, picks), `[[`, "datasets"),
+      function(x) determine(x, shiny::isolate(data()))$x
+    )
+    fixed_datasets <- Filter(.is_fixed_dataset, resolved_datasets)
+    datanames <- lapply(fixed_datasets, `[[`, "selected")
+    clip_fixed <- length(unique(unlist(datanames))) <= 1L
+  }
   if (identical(trimws(id), "")) {
     id <- NULL
   }
@@ -135,13 +152,14 @@ picks_srv.list <- function(id = "", picks, data) {
   sapply(
     names(Filter(length, picks)),
     USE.NAMES = TRUE,
-    function(name) picks_srv(ns(name), picks[[name]], data)
+    function(name) picks_srv(ns(name), picks[[name]], data, clip_fixed = clip_fixed)
   )
 }
 
 #' @rdname picks_module
 #' @export
-picks_srv.picks <- function(id, picks, data) {
+picks_srv.picks <- function(id, picks, data, clip_fixed = FALSE) {
+  checkmate::assert_flag(clip_fixed)
   checkmate::assert_named(picks, type = "unique")
   checkmate::assert_string(id)
   shiny::moduleServer(id, function(input, output, session) {
@@ -165,8 +183,12 @@ picks_srv.picks <- function(id, picks, data) {
     )
 
     badge <- shiny::reactive({
+      resolved <- picks_resolved()
+      if (clip_fixed && length(resolved) > 1L && .is_fixed_dataset(resolved$datasets)) {
+        resolved <- resolved[names(resolved) != "datasets"]
+      }
       lapply(
-        picks_resolved(),
+        resolved,
         function(x) {
           label <- if (inherits(x, "values")) {
             if (!setequal(x$choices, x$selected)) {
@@ -183,16 +205,20 @@ picks_srv.picks <- function(id, picks, data) {
     })
 
     output$summary <- shiny::renderUI({
-      badge_value <- badge()
+      resolved <- picks_resolved()
       hover_text <- paste(
         vapply(
-          names(badge_value)[names(badge_value) %in% c("datasets", "variables")],
-          function(x) sprintf("%s: %s", x, paste(badge_value[[x]], collapse = ", ")),
+          names(resolved)[names(resolved) %in% c("datasets", "variables")],
+          function(x) {
+            selected <- resolved[[x]]$selected
+            label <- if (length(selected)) toString(selected) else "~"
+            sprintf("%s: %s", x, label)
+          },
           FUN.VALUE = character(1)
         ),
         collapse = "\n"
       )
-      htmltools::tags$span(title = hover_text, tagList(badge_value))
+      htmltools::tags$span(title = hover_text, tagList(badge()))
     })
 
     Reduce(
@@ -267,9 +293,16 @@ picks_srv.picks <- function(id, picks, data) {
   })
 }
 
+.is_fixed_dataset <- function(x) {
+  is_pick_fixed(x) || length(x$choices) == 1L
+}
+
 .pick_ui <- function(id) {
   ns <- shiny::NS(id)
-  uiOutput(ns("selected_container"))
+  htmltools::tagList(
+    uiOutput(ns("selected_container")),
+    uiOutput(ns("range_validation"))
+  )
 }
 
 .pick_srv <- function(id, pick_type, choices, selected, data, args) {
@@ -342,8 +375,15 @@ picks_srv.picks <- function(id, picks, data) {
     }) |> bindEvent(choices(), ignoreNULL = FALSE) # never change on selected()
 
     # for numeric / date / posixct range
+    range_valid <- shiny::reactive(isTRUE(input$range[1] <= input$range[2]))
+    output$range_validation <- renderUI({
+      shiny::req(.is_ranged(choices()), input$range)
+      shiny::validate(shiny::need(range_valid(), "`min` must be lower than `max`"))
+    })
+
     range_debounced <- shiny::reactive(input$range) |> debounce(1000)
     shiny::observeEvent(range_debounced(), {
+      shiny::req(range_valid())
       new_value <- input$range
       if (inherits(choices(), "POSIXct")) {
         new_value <- as.POSIXct(new_value)
@@ -489,9 +529,6 @@ picks_srv.picks <- function(id, picks, data) {
   slot_idx <- which(names(old_picks) == slot_name)
   new_picks_unresolved[seq_len(slot_idx - 1)] <- picks_resolved()[seq_len(slot_idx - 1)]
 
-  if (.is_ranged(selected)) {
-    selected <- ranged(selected[1], selected[2])
-  }
   new_picks_unresolved[[slot_idx]]$selected <- selected
 
   resolver_warnings <- character(0)
