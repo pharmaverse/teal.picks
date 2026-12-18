@@ -1270,3 +1270,144 @@ test_that("(regression) Labels attribute should not be matched", {
     )
   )
 })
+
+
+describe("clip_fixed badge summary", {
+  test_data <- list(iris = iris, mtcars = mtcars)
+  tooltip <- "datasets: iris\nvariables: Species"
+
+  summary_from <- function(html) {
+    skip_if_not_installed("rvest")
+    parsed <- rvest::read_html(html)
+    list(
+      title = rvest::html_attr(rvest::html_node(parsed, "span"), "title"),
+      body = rvest::html_text(parsed)
+    )
+  }
+
+  it("default summary includes fixed picks and the full tooltip", {
+    test_picks <- picks(
+      datasets("iris", "iris"),
+      variables(c("Species", "Sepal.Length"), selected = "Species")
+    )
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = test_picks, data = shiny::reactive(test_data)),
+      expr = {
+        parts <- summary_from(output$summary$html)
+        expect_match(parts$body, "iris")
+        expect_match(parts$body, "Species")
+        expect_identical(parts$title, tooltip)
+      }
+    )
+  })
+
+  it("omits fixed and single-choice dataset prefixes while keeping variables and tooltip", {
+    cases <- list(
+      fixed = picks(
+        datasets("iris", "iris"),
+        variables(c("Species", "Sepal.Length"), selected = "Species")
+      ),
+      single = suppressWarnings(
+        picks(datasets(), variables(c("Species", "Sepal.Length"), selected = "Species")),
+        classes = "picks_delayed"
+      ),
+      fixed_var = picks(
+        datasets(c("iris", "mtcars"), selected = "iris"),
+        variables("Species")
+      )
+    )
+    for (name in names(cases)) {
+      case_data <- if (name == "single") list(iris = iris) else test_data
+      shiny::testServer(
+        picks_srv,
+        args = list(id = "test", picks = cases[[name]], data = shiny::reactive(case_data), clip_fixed = TRUE),
+        expr = {
+          parts <- summary_from(output$summary$html)
+          expect_match(parts$body, "Species")
+          if (name == "fixed_var") {
+            expect_match(parts$body, "iris")
+          } else {
+            expect_no_match(parts$body, "iris")
+          }
+          expect_identical(parts$title, tooltip)
+        }
+      )
+    }
+  })
+
+  it("clips the dataset prefix when every pick is fixed and leaves dataset-only summaries unchanged", {
+    locked_picks <- picks(
+      datasets("iris", "iris"),
+      variables("Species")
+    )
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = locked_picks, data = shiny::reactive(test_data), clip_fixed = TRUE),
+      expr = {
+        parts <- summary_from(output$summary$html)
+        expect_no_match(parts$body, "iris")
+        expect_match(parts$body, "Species")
+        expect_identical(parts$title, tooltip)
+      }
+    )
+
+    dataset_only <- picks(datasets("iris", "iris"))
+    shiny::testServer(
+      picks_srv,
+      args = list(id = "test", picks = dataset_only, data = shiny::reactive(test_data), clip_fixed = TRUE),
+      expr = {
+        parts <- summary_from(output$summary$html)
+        expect_match(parts$body, "iris")
+        expect_identical(parts$title, "datasets: iris")
+      }
+    )
+  })
+
+  it("chooses clipping for the whole list from fixed datasets unless overridden", {
+    cases <- list(
+      list(dataset = "iris", clip_fixed = NA, clipped = TRUE),
+      list(dataset = "mtcars", clip_fixed = NA, clipped = FALSE),
+      list(dataset = "iris", clip_fixed = FALSE, clipped = FALSE),
+      list(dataset = "mtcars", clip_fixed = TRUE, clipped = TRUE)
+    )
+    for (case in cases) {
+      test_picks <- list(
+        first = picks(datasets("iris", "iris"), variables(c("Species", "Sepal.Length"), selected = "Species")),
+        second = picks(datasets(case$dataset), variables()),
+        selectable = picks(
+          datasets(c("iris", "mtcars"), selected = "mtcars"),
+          variables(tidyselect::all_of("mpg"), fixed = TRUE)
+        )
+      )
+      shiny::testServer(
+        function(input, output, session) {
+          picks_srv(picks = test_picks, data = shiny::reactive(test_data), clip_fixed = case$clip_fixed)
+        },
+        expr = {
+          fixed_labels <- c(first = "iris", second = case$dataset, selectable = "mpg")
+          visible <- vapply(names(test_picks), function(name) {
+            parts <- summary_from(output[[paste0(name, "-summary")]]$html)
+            grepl(fixed_labels[[name]], parts$body, fixed = TRUE)
+          }, logical(1))
+          expect_identical(unname(visible), c(!case$clipped, !case$clipped, TRUE))
+        }
+      )
+    }
+  })
+
+  it("clips single-choice dynamic datasets in a list and keeps ~ for empty variables", {
+    test_picks <- list(facet = picks(datasets(), variables(selected = NULL)))
+    shiny::testServer(
+      function(input, output, session) {
+        picks_srv(picks = test_picks, data = shiny::reactive(list(iris = iris)))
+      },
+      expr = {
+        parts <- summary_from(output[["facet-summary"]]$html)
+        expect_no_match(parts$body, "iris")
+        expect_match(parts$body, "~")
+        expect_identical(parts$title, "datasets: iris\nvariables: ~")
+      }
+    )
+  })
+})

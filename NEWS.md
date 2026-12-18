@@ -8,6 +8,7 @@
 ### Enhancements
 
 * `is_categorical()` gains `keep_factors` and `keep_characters` arguments to select only `factor` or only `character` columns, e.g. to exclude identifiers such as `USUBJID` while keeping single-value factors such as `AGEU` (#100).
+* `picks_srv()` gains `clip_fixed` to omit fixed dataset prefixes (including dataset picks with one resolved choice) from the collapsed badge summary while keeping variables visible. For lists, clipping is automatic unless fixed dataset picks select multiple distinct datasets. The tooltip still shows the full selection, and dataset-only summaries are left unchanged (#144).
 
 ### Miscellaneous
 
