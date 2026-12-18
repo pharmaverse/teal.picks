@@ -23,13 +23,13 @@ picks_ui(id = "", picks, container = "badge_dropdown")
 # S3 method for class 'picks'
 picks_ui(id, picks, container = "badge_dropdown")
 
-picks_srv(id, picks, data)
+picks_srv(id, picks, data, clip_fixed)
 
 # S3 method for class 'list'
-picks_srv(id = "", picks, data)
+picks_srv(id = "", picks, data, clip_fixed = NA)
 
 # S3 method for class 'picks'
-picks_srv(id, picks, data)
+picks_srv(id, picks, data, clip_fixed = FALSE)
 ```
 
 ## Arguments
@@ -68,6 +68,18 @@ picks_srv(id, picks, data)
 
   (`reactive`) Reactive expression returning the data object to be used
   for populating choices
+
+- clip_fixed:
+
+  (`logical(1)`) if `TRUE`, omit fixed dataset prefixes from the
+  collapsed badge summary (dataset picks with one resolved choice are
+  also treated as fixed). Variables remain visible even when fixed,
+  dataset-only summaries are left unchanged, and the tooltip still shows
+  the full selection. For a single `picks` object, defaults to `FALSE`.
+  For a list, defaults to `NA`: clip dataset prefixes in every element
+  unless fixed dataset picks (including those with one resolved choice)
+  select multiple distinct datasets across the list. `TRUE` or `FALSE`
+  overrides this automatic choice for all elements.
 
 ## Value
 
