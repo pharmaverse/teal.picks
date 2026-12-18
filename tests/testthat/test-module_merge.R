@@ -1434,15 +1434,19 @@ describe("merge_srv keep argument", {
     shiny::reactiveConsole(TRUE)
     on.exit(shiny::reactiveConsole(FALSE))
     selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
+    keeping <- list(
+      b = picks(datasets("adsl", "adsl"), variables("sex", "sex")),
+      b = picks(datasets("adsl", "adsl"), variables("country", "country"))
+    )
     out <- run_merge(
       selectors,
-      keep = list(
-        b = picks(datasets("adsl", "adsl"), variables("sex", "sex")),
-        b = picks(datasets("adsl", "adsl"), variables("country", "country"))
-      )
+      keep = keeping
     )
-    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex", "country"))
-    expect_identical(out$variables(), list(a = "age"))
+    expect_setequal(colnames(out$data()$anl),
+                    c(teal.data::join_keys(keep_data())[["adsl"]][["adsl"]],
+                      selectors$a()$variables$selected,
+                      vapply(keeping, function(x)x$variables$selected, "")))
+    expect_identical(out$variables(), list(a = selectors$a()$variables$selected))
   })
 
   it("allows keep names used in selectors", {
