@@ -97,3 +97,16 @@
 .fixed-picks label::before {
   content: "\200b"; /* zero-width space: forces one line, adds no visible width */
 }
+
+/* The summary carries the tooltip (`title`); make it fill the badge label
+   area so hovering anywhere on the badge shows the tooltip, not only
+   when the pointer is directly over the summary text. */
+.badge-dropdown-label > span,
+.fixed-picks label > span {
+  display: block;
+}
+
+.badge-summary {
+  display: block;
+  width: 100%;
+}
