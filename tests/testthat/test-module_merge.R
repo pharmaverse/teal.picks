@@ -1,3 +1,27 @@
+# Helpers to derive expected values from the inputs of the tests ----
+# Selected element (`variables` by default) of each (reactive) picks.
+selected_of <- function(selectors, element = "variables") {
+  lapply(selectors, function(x) {
+    if (shiny::is.reactive(x)) x <- x()
+    x[[element]]$selected
+  })
+}
+
+# Columns of `dataname` selected by merge_srv(): keys to `parent`, primary keys and `vars`.
+merge_cols <- function(data, dataname, vars, parent = NULL) {
+  jk <- teal.data::join_keys(data)
+  fk <- if (!is.null(parent)) names(jk[dataname, parent])
+  unique(c(fk, unname(jk[dataname, dataname]), vars))
+}
+
+# Suffix `vars` (or the names of `vars` when `names = TRUE`) already in `in_anl` like merge_srv() does.
+suffix_dups <- function(vars, in_anl, dataname, names = FALSE) {
+  x <- if (names) names(vars) else vars
+  dup <- x %in% in_anl
+  x[dup] <- sprintf("%s_%s", x[dup], dataname)
+  if (names) stats::setNames(vars, x) else x
+}
+
 describe("merge_srv accepts selectors argument", {
   it("accepts named list of shiny::reactive picks", {
     data <- teal.data::teal_data()
@@ -274,7 +298,7 @@ describe("merge_srv returns list with data (teal_data with anl) and variables (s
       expr = merge_srv(id = "test", data = shiny::reactive(data), selectors = selectors, output_name = "abcd")
     )
     checkmate::expect_list(out$variables())
-    expect_named(out$variables(), c("a", "b"))
+    expect_named(out$variables(), names(selectors))
   })
 
   it("anl contains selected colnames with original names if variables are selected from a single dataset", {
@@ -523,7 +547,7 @@ describe("merge_srv returns list with data (teal_data with anl) and variables (s
       expr = merge_srv(id = "test", data = shiny::reactive(data), selectors = selectors)
     )
 
-    expect_equal(length(teal.data::join_keys(out$data())), 5L)
+    expect_length(teal.data::join_keys(out$data()), length(teal.data::join_keys(data)) + 1L)
     expect_setequal(names(teal.data::join_keys(out$data())), c("anl", names(teal.data::join_keys(data))))
   })
 
@@ -1220,9 +1244,10 @@ describe("merge_srv returns list with data (teal_data with anl) and variables (s
       )
     )
 
-    expect_true(all(out$data()$anl$Species == "setosa"))
-    expect_true(ncol(out$data()$anl) == 1L)
-    expect_equal(out$variables(), list(a = "Species", b = "Species"))
+    vars <- selected_of(selectors)
+    expect_in(as.character(out$data()$anl[[vars$a]]), as.character(selectors$a()$values$selected))
+    expect_named(out$data()$anl, unique(unlist(vars, use.names = FALSE)))
+    expect_equal(out$variables(), vars)
   })
 
   it("keeps primary keys when only 1 dataset is selected", {
@@ -1301,7 +1326,7 @@ describe("merge_srv keeps", {
       expr = {
         expect_contains(
           colnames(session$returned$data()$anl),
-          c("Species", "id")
+          teal.data::join_keys(local_data)["iris", "iris"]
         )
       },
       args = list(
@@ -1326,7 +1351,10 @@ describe("merge_srv keeps", {
     shiny::testServer(
       merge_srv,
       expr = {
-        expect_contains(colnames(session$returned$data()$anl), "fk")
+        expect_contains(
+          colnames(session$returned$data()$anl),
+          names(teal.data::join_keys(local_data)["iris", "metadata_iris"])
+        )
       },
       args = list(
         id = "test",
@@ -1349,9 +1377,13 @@ describe("merge_srv keeps", {
     shiny::testServer(
       merge_srv,
       expr = {
+        jk <- teal.data::join_keys(local_data)
         expect_contains(
           colnames(session$returned$data()$anl),
-          c("Species", "id", "fk", "Petal.Length", "description")
+          c(
+            jk["iris", "iris"], names(jk["iris", "metadata_iris"]),
+            unlist(selected_of(selectors), use.names = FALSE)
+          )
         )
       },
       args = list(
@@ -1442,23 +1474,24 @@ describe("merge_srv keep argument", {
       selectors,
       keep = keeping
     )
-    expect_setequal(colnames(out$data()$anl),
-                    c(teal.data::join_keys(keep_data())[["adsl"]][["adsl"]],
-                      selectors$a()$variables$selected,
-                      vapply(keeping, function(x)x$variables$selected, "")))
-    expect_identical(out$variables(), list(a = selectors$a()$variables$selected))
+    expect_setequal(
+      colnames(out$data()$anl),
+      merge_cols(keep_data(), "adsl", unlist(selected_of(c(selectors, keeping)), use.names = FALSE))
+    )
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("allows keep names used in selectors", {
     shiny::reactiveConsole(TRUE)
     on.exit(shiny::reactiveConsole(FALSE))
     selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
-    out <- run_merge(
-      selectors,
-      keep = list(a = picks(datasets("adsl", "adsl"), variables("sex", "sex")))
+    keep <- list(a = picks(datasets("adsl", "adsl"), variables("sex", "sex")))
+    out <- run_merge(selectors, keep = keep)
+    expect_setequal(
+      colnames(out$data()$anl),
+      merge_cols(keep_data(), "adsl", unlist(selected_of(c(selectors, keep)), use.names = FALSE))
     )
-    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex"))
-    expect_identical(out$variables(), list(a = "age"))
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("doesn't mix kept selections with selectors named like internal keep names", {
@@ -1468,12 +1501,13 @@ describe("merge_srv keep argument", {
       a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))),
       .keep = shiny::reactive(picks(datasets("adsl", "adsl"), variables("sex", "sex")))
     )
-    out <- run_merge(
-      selectors,
-      keep = list(picks(datasets("adsl", "adsl"), variables("country", "country")))
+    keep <- list(picks(datasets("adsl", "adsl"), variables("country", "country")))
+    out <- run_merge(selectors, keep = keep)
+    expect_setequal(
+      colnames(out$data()$anl),
+      merge_cols(keep_data(), "adsl", unlist(selected_of(c(selectors, keep)), use.names = FALSE))
     )
-    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "sex", "country"))
-    expect_identical(out$variables(), list(a = "age", .keep = "sex"))
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("keeps all columns of a dataset with a static picks resolved against data", {
@@ -1488,19 +1522,20 @@ describe("merge_srv keep argument", {
       ))
     )
     expect_identical(out$data()$anl, keep_data()$adsl)
-    expect_identical(out$variables(), list(a = "age"))
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("keeps columns of a reactive picks", {
     shiny::reactiveConsole(TRUE)
     on.exit(shiny::reactiveConsole(FALSE))
     selectors <- list(a = shiny::reactive(picks(datasets("adsl", "adsl"), variables("age", "age"))))
-    out <- run_merge(
-      selectors,
-      keep = list(extra = shiny::reactive(picks(datasets("adsl", "adsl"), variables("country", "country"))))
+    keep <- list(extra = shiny::reactive(picks(datasets("adsl", "adsl"), variables("country", "country"))))
+    out <- run_merge(selectors, keep = keep)
+    expect_setequal(
+      colnames(out$data()$anl),
+      merge_cols(keep_data(), "adsl", unlist(selected_of(c(selectors, keep)), use.names = FALSE))
     )
-    expect_setequal(colnames(out$data()$anl), c("studyid", "usubjid", "age", "country"))
-    expect_identical(out$variables(), list(a = "age"))
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("doesn't change merged data when keep is empty", {
@@ -1588,10 +1623,19 @@ describe("merge_srv keep argument", {
       join_fun = "dplyr::left_join"
     )
     anl <- out$data()$anl
-    expect_setequal(colnames(anl), c("studyid", "usubjid", "age", "aeterm", "age_adae"))
-    expect_identical(out$variables(), list(a = "age", b = "aeterm"))
-    expect_identical(anl$age_adae, c(31, 31, 41, NA))
-    expect_identical(anl$age, c(30, 30, 40, 50))
+    vars <- selected_of(selectors)
+    adsl_cols <- merge_cols(keep_data(), "adsl", vars$a)
+    expected <- dplyr::left_join(
+      dplyr::select(keep_data()$adsl, dplyr::all_of(adsl_cols)),
+      keep_data()$adae,
+      by = teal.data::join_keys(keep_data())["adsl", "adae"],
+      suffix = c("", "_adae")
+    )
+    expect_setequal(colnames(anl), colnames(expected))
+    expect_identical(out$variables(), vars)
+    dup <- suffix_dups(intersect(colnames(keep_data()$adae), vars$a), adsl_cols, "adae")
+    expect_identical(anl[[dup]], expected[[dup]])
+    expect_identical(anl[[vars$a]], expected[[vars$a]])
   })
 
   it("keeps all columns of every merged dataset", {
@@ -1612,12 +1656,15 @@ describe("merge_srv keep argument", {
       keep = list(sl = everything_of("adsl"), ae = everything_of("adae")),
       join_fun = "dplyr::inner_join"
     )
-    expect_setequal(
-      colnames(out$data()$anl),
-      c("studyid", "usubjid", "age", "sex", "country", "aeterm", "age_adae")
+    expected <- dplyr::inner_join(
+      keep_data()$adsl,
+      keep_data()$adae,
+      by = teal.data::join_keys(keep_data())["adsl", "adae"],
+      suffix = c("", "_adae")
     )
-    expect_identical(nrow(out$data()$anl), 3L)
-    expect_identical(out$variables(), list(a = "age", b = "aeterm"))
+    expect_setequal(colnames(out$data()$anl), colnames(expected))
+    expect_identical(nrow(out$data()$anl), nrow(expected))
+    expect_identical(out$variables(), selected_of(selectors))
   })
 
   it("doesn't change join_keys of output_name", {
