@@ -3,7 +3,8 @@
 #' Example [`teal::module`] containing interactive inputs and displaying results of merge.
 #'
 #' @inheritParams teal::module
-#' @param picks (`list` of `picks`)
+#' @param picks (`list` of `picks`) Selection to be used for merging.
+#' @inheritParams merge_srv
 #' @return A `teal::module` object that merges datasets based on user selections and displays the results.
 #' @examples
 #' library(teal)
@@ -30,6 +31,18 @@
 #'             values()
 #'           )
 #'         )
+#'       ),
+#'       tm_merge(
+#'         label = "keep all columns",
+#'         picks = list(
+#'           a = picks(datasets("iris", "iris"), variables(multiple = TRUE))
+#'         ),
+#'         keep = list(
+#'           all = picks(
+#'             datasets("iris", "iris"),
+#'             variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
+#'           )
+#'         )
 #'       )
 #'     )
 #'   )
@@ -39,7 +52,8 @@
 #' }
 #'
 #' @export
-tm_merge <- function(label = "merge-module", picks, transformators = list()) {
+tm_merge <- function(label = "merge-module", picks, keep = list(), transformators = list()) {
+  checkmate::assert_list(keep, types = "picks")
   teal::module(
     label = label,
     ui = function(id, picks) {
@@ -70,11 +84,11 @@ tm_merge <- function(label = "merge-module", picks, transformators = list()) {
         )
       )
     },
-    server = function(id, data, picks) {
+    server = function(id, data, picks, keep = list()) {
       shiny::moduleServer(id, function(input, output, session) {
         selectors <- picks_srv(NULL, picks = picks, data = data)
 
-        merged <- merge_srv("merge", data = data, selectors = selectors)
+        merged <- merge_srv("merge", data = data, selectors = selectors, keep = keep)
 
         table_q <- shiny::reactive({
           shiny::req(merged$data())
@@ -98,7 +112,7 @@ tm_merge <- function(label = "merge-module", picks, transformators = list()) {
       })
     },
     ui_args = list(picks = picks),
-    server_args = list(picks = picks),
+    server_args = list(picks = picks, keep = keep),
     transformators = transformators
   )
 }

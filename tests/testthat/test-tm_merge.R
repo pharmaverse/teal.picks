@@ -7,6 +7,13 @@ make_test_picks <- function() {
   )
 }
 
+make_test_keep <- function() {
+  picks(
+    datasets("iris", "iris"),
+    variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
+  )
+}
+
 call_ui <- function(module, id = "test") {
   do.call(module$ui, c(list(id = id), module$ui_args))
 }
@@ -58,12 +65,90 @@ describe("tm_merge", {
     )
     expect_identical(result$transformators, dummy_transformator)
   })
+
+  it("returns a module with empty keep in server_args by default", {
+    result <- tm_merge(picks = make_test_picks())
+    expect_identical(result$server_args$keep, list())
+  })
+
+  it("returns a module with keep passed to server_args only", {
+    test_keep <- list(iris_all = make_test_keep())
+    result <- tm_merge(picks = make_test_picks(), keep = test_keep)
+    expect_identical(result$server_args$keep, test_keep)
+    expect_null(result$ui_args$keep)
+  })
+
+  it("throws when keep is not a list of picks", {
+    expect_error(tm_merge(picks = make_test_picks(), keep = list(a = "Species")), "keep")
+    expect_error(tm_merge(picks = make_test_picks(), keep = make_test_keep()), "keep")
+  })
+
+  it("accepts an unnamed list of picks as keep", {
+    expect_no_error(tm_merge(picks = make_test_picks(), keep = list(make_test_keep())))
+    expect_no_error(tm_merge(picks = make_test_picks(), keep = list(make_test_keep(), make_test_keep())))
+  })
+
+  it("allows keep names used in picks", {
+    expect_no_error(tm_merge(picks = make_test_picks(), keep = list(iris_pick = make_test_keep())))
+  })
 })
 
 describe("tm_merge server", {
   make_test_teal_data <- function() {
     within(teal.data::teal_data(), iris <- iris)
   }
+
+  it("merged data contains the columns of keep", {
+    test_picks <- make_test_picks()
+    test_keep <- list(iris_all = make_test_keep())
+    data <- make_test_teal_data()
+    module <- tm_merge(picks = test_picks, keep = test_keep)
+    shiny::testServer(
+      module$server,
+      args = c(list(data = shiny::reactive(data)), module$server_args),
+      expr = {
+        expect_identical(session$returned()[["anl"]], iris)
+        expect_false(grepl("iris_all", session$output$mapped, fixed = TRUE))
+        expect_true(grepl("Species", session$output$table_merged, fixed = TRUE))
+      }
+    )
+  })
+
+  it("merged data contains the columns of keep when keep names are used in picks", {
+    test_picks <- make_test_picks()
+    module <- tm_merge(picks = test_picks, keep = list(iris_pick = make_test_keep()))
+    shiny::testServer(
+      module$server,
+      args = c(list(data = shiny::reactive(make_test_teal_data())), module$server_args),
+      expr = {
+        expect_identical(session$returned()[["anl"]], iris)
+      }
+    )
+  })
+
+  it("merged data contains the columns of an unnamed keep", {
+    module <- tm_merge(picks = make_test_picks(), keep = list(make_test_keep()))
+    shiny::testServer(
+      module$server,
+      args = c(list(data = shiny::reactive(make_test_teal_data())), module$server_args),
+      expr = {
+        expect_identical(session$returned()[["anl"]], iris)
+      }
+    )
+  })
+
+  it("merged data contains only picks columns without keep", {
+    test_picks <- make_test_picks()
+    data <- make_test_teal_data()
+    module <- tm_merge(picks = test_picks)
+    shiny::testServer(
+      module$server,
+      args = c(list(data = shiny::reactive(data)), module$server_args),
+      expr = {
+        expect_identical(names(session$returned()[["anl"]]), "Sepal.Length")
+      }
+    )
+  })
 
   it("initializes without error", {
     test_picks <- make_test_picks()
@@ -185,6 +270,13 @@ describe("tm_merge ui", {
     labels <- rvest::html_text(rvest::html_elements(page, "label"))
     expect_true("sepal_pick" %in% labels)
     expect_true("species_pick" %in% labels)
+  })
+
+  it("doesn't render inputs for keep", {
+    ui <- call_ui(tm_merge(picks = make_test_picks(), keep = list(iris_all = make_test_keep())))
+    page <- rvest::read_html(as.character(ui))
+    expect_length(rvest::html_elements(page, ".col-auto"), 1L)
+    expect_false(grepl("iris_all", as.character(ui), fixed = TRUE))
   })
 
   it("includes the join_keys output element", {

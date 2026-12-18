@@ -9,7 +9,8 @@ merge_srv(
   data,
   selectors,
   output_name = "anl",
-  join_fun = "dplyr::inner_join"
+  join_fun = "dplyr::inner_join",
+  keep = list()
 )
 }
 \arguments{
@@ -32,6 +33,17 @@ returned \code{teal_data} object. Default is \code{"anl"}. This name will be use
 \item{join_fun}{(\code{character(1)}) The joining function to use for merging datasets. Must be a
 qualified function name (e.g., \code{"dplyr::left_join"}, \code{"dplyr::inner_join"}, \code{"dplyr::full_join"}).
 Default is \code{"dplyr::inner_join"}. The function must accept \code{by} and \code{suffix} parameters.}
+
+\item{keep}{(\code{list}) Extra columns to preserve in the merged dataset. Each element can be:
+\itemize{
+\item A \code{picks} object (resolved against \code{data} inside \code{merge_srv}), e.g.
+\code{picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything()))}
+\item A \code{reactive} expression returning a resolved \code{picks} object
+}
+
+Kept selections only add columns: their \code{values()} are ignored (no rows are filtered) and
+datasets not selected in \code{picks} are ignored (no extra datasets are joined).
+Default is \code{list()} which keep nothing extra.}
 }
 \value{
 A \code{list} with two reactive elements:
