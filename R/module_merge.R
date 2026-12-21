@@ -27,7 +27,7 @@
 #'   Default is `"dplyr::inner_join"`. The function must accept `by` and `suffix` parameters.
 #' @param keep (`list`) Extra columns to preserve in the merged dataset. Each element can be:
 #'   - A `picks` object (resolved against `data` inside `merge_srv`), e.g.
-#'     `picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything()))`
+#'     `picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE))`
 #'   - A `reactive` expression returning a resolved `picks` object
 #'
 #'   Kept selections only add columns: their `values()` are ignored (no rows are filtered) and
