@@ -37,7 +37,7 @@ Default is \code{"dplyr::inner_join"}. The function must accept \code{by} and \c
 \item{keep}{(\code{list}) Extra columns to preserve in the merged dataset. Each element can be:
 \itemize{
 \item A \code{picks} object (resolved against \code{data} inside \code{merge_srv}), e.g.
-\code{picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything()))}
+\code{picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE))}
 \item A \code{reactive} expression returning a resolved \code{picks} object
 }
 
