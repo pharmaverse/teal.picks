@@ -25,6 +25,14 @@
 #' @param join_fun (`character(1)`) The joining function to use for merging datasets. Must be a
 #'   qualified function name (e.g., `"dplyr::left_join"`, `"dplyr::inner_join"`, `"dplyr::full_join"`).
 #'   Default is `"dplyr::inner_join"`. The function must accept `by` and `suffix` parameters.
+#' @param keep (`list`) Extra columns to preserve in the merged dataset. Each element can be:
+#'   - A `picks` object (resolved against `data` inside `merge_srv`), e.g.
+#'     `picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE))`
+#'   - A `reactive` expression returning a resolved `picks` object
+#'
+#'   Kept selections only add columns: their `values()` are ignored (no rows are filtered) and
+#'   datasets not selected in `picks` are ignored (no extra datasets are joined).
+#'   Default is `list()` which keep nothing extra.
 #'
 #' @return A `list` with two reactive elements:
 #'  - `data`A `reactive` returning a [teal.data::teal_data] object containing the merged dataset.
@@ -201,15 +209,23 @@ merge_srv <- function(id,
                       data,
                       selectors,
                       output_name = "anl",
-                      join_fun = "dplyr::inner_join") {
+                      join_fun = "dplyr::inner_join",
+                      keep = list()) {
   checkmate::assert_list(selectors, "reactive", names = "named")
   checkmate::assert_class(data, "reactive")
   checkmate::assert_string(output_name)
   checkmate::assert_string(join_fun)
+  checkmate::assert_list(keep, types = c("picks", "reactive"))
   shiny::moduleServer(id, function(input, output, session) {
     # selectors is a list of reactive picks.
     selectors_unwrapped <- shiny::reactive({
       lapply(selectors, function(x) shiny::req(x()))
+    })
+    # keep is a list of reactive or static picks. Static picks are resolved against the data.
+    keep_unwrapped <- shiny::reactive({
+      lapply(keep, function(x) {
+        if (inherits(x, "picks")) resolver(x, shiny::req(data())) else shiny::req(x())
+      })
     })
 
     data_r <- shiny::reactive({
@@ -218,20 +234,22 @@ merge_srv <- function(id,
         data(),
         selectors = selectors_unwrapped(),
         output_name = output_name,
-        join_fun = join_fun
+        join_fun = join_fun,
+        keep = keep_unwrapped()
       )
     })
 
     variables_selected <- shiny::reactive({
       shiny::req(data(), selectors_unwrapped())
-      lapply(
-          .merge_summary_list(
-            selectors_unwrapped(),
-            join_keys = teal.data::join_keys(data()),
-            output_name = output_name
-          )$mapping,
-        function(selector) unname(selector$variables)
+      merge_summary <- .merge_summary_list(
+        selectors_unwrapped(),
+        join_keys = teal.data::join_keys(data()),
+        output_name = output_name,
+        keep = keep_unwrapped()
       )
+      # kept columns are silently merged: report only selectors variables
+      mapping <- merge_summary$mapping[names(merge_summary$mapping) %in% names(selectors_unwrapped())]
+      lapply(mapping, function(selector) unname(selector$variables))
     })
 
     list(data = data_r, variables = variables_selected)
@@ -243,13 +261,20 @@ merge_srv <- function(id,
 .qenv_merge <- function(x,
                         selectors,
                         output_name = "anl",
-                        join_fun = "dplyr::left_join") {
+                        join_fun = "dplyr::left_join",
+                        keep = list()) {
   checkmate::assert_class(x, "teal_data")
   checkmate::assert_list(selectors, "picks", names = "named")
   checkmate::assert_string(join_fun)
+  checkmate::assert_list(keep, "picks")
 
   # Early validation of merge keys between datasets
-  merge_summary <- .merge_summary_list(selectors, join_keys = teal.data::join_keys(x), output_name = output_name)
+  merge_summary <- .merge_summary_list(
+    selectors,
+    join_keys = teal.data::join_keys(x),
+    output_name = output_name,
+    keep = keep
+  )
 
   expr <- .merge_expr(merge_summary = merge_summary, output_name = output_name, join_fun = join_fun, x = x)
 
@@ -351,13 +376,22 @@ merge_srv <- function(id,
 #'   variables in `ANL`
 #' - join_keys (`join_keys`) updated `join_keys` containing keys of `ANL`
 #'
+#' @param keep (`named list` of `picks`) resolved `picks` whose variables are added to `ANL`.
+#'  Only datasets selected in `selectors` are considered and `values` are ignored. They are
+#'  silently appended after `selectors` (with internal names) so `selectors` variables have
+#'  priority when renaming.
 #' @keywords internal
-.merge_summary_list <- function(selectors, join_keys, output_name) {
+.merge_summary_list <- function(selectors, join_keys, output_name, keep = list()) {
   checkmate::assert_list(selectors, "picks")
   checkmate::assert_class(join_keys, "join_keys")
+  checkmate::assert_list(keep, "picks")
 
   .validate_is_eager(selectors)
   .validate_join_keys(selectors, join_keys)
+  .validate_is_eager(keep)
+
+  keep <- .keep_to_selectors(keep, selectors)
+  selectors <- c(selectors, keep)
 
   mapping <- lapply( # what has been selected in each selector
     selectors,
@@ -454,6 +488,23 @@ merge_srv <- function(id,
   }
 
   list(mapping = mapping, join_keys = join_keys)
+}
+
+# Prepare `keep` picks to be merged as selectors: they only add columns.
+# Drop `values` (no filtering) and those with datasets not selected in `selectors` (no extra joins).
+.keep_to_selectors <- function(keep, selectors) {
+  selected_datanames <- unlist(lapply(selectors, function(x) x$datasets$selected), use.names = FALSE)
+  keep <- Filter(
+    function(x) length(x$datasets$selected) && all(x$datasets$selected %in% selected_datanames),
+    keep
+  )
+  keep <- lapply(keep, function(x) x[names(x) != "values"])
+  # Internal unique names: no clash with `selectors` names nor among themselves
+  names(keep) <- utils::tail(
+    make.unique(c(names(selectors), rep(".keep", length(keep))), sep = "_"),
+    length(keep)
+  )
+  keep
 }
 
 .fk <- function(x, dataname) {
@@ -615,7 +666,11 @@ merge_srv <- function(id,
       new_values <- c(maps[[input_dataset]]$values, input_selection$values)
       maps[[input_dataset]]$values <- new_values[!duplicated(unname(new_values))]
     }
-    attr(maps[[input_dataset]], "operators") <- input_selection$operators
+    if (length(input_selection$operators)) {
+      operators <- c(attr(maps[[input_dataset]], "operators", exact = TRUE), input_selection$operators)
+      operators_names <- vapply(operators, attr, which = "var_name", FUN.VALUE = character(1))
+      attr(maps[[input_dataset]], "operators") <- operators[!duplicated(operators_names)]
+    }
   }
   maps
 }
