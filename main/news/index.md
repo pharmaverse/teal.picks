@@ -19,6 +19,12 @@
   `factor` or only `character` columns, e.g. to exclude identifiers such
   as `USUBJID` while keeping single-value factors such as `AGEU`
   ([\#100](https://github.com/pharmaverse/teal.picks/issues/100)).
+- [`merge_srv()`](https://pharmaverse.github.io/teal.picks/reference/merge_srv.md)
+  and
+  [`tm_merge()`](https://pharmaverse.github.io/teal.picks/reference/tm_merge.md)
+  gain a `keep` argument to preserve extra columns of the merged
+  datasets
+  ([\#99](https://github.com/pharmaverse/teal.picks/issues/99)).
 - [`picks_srv()`](https://pharmaverse.github.io/teal.picks/reference/picks_module.md)
   gains `clip_fixed` to omit fixed dataset prefixes (including dataset
   picks with one resolved choice) from the collapsed badge summary while

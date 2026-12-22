@@ -6,7 +6,7 @@ containing interactive inputs and displaying results of merge.
 ## Usage
 
 ``` r
-tm_merge(label = "merge-module", picks, transformators = list())
+tm_merge(label = "merge-module", picks, keep = list(), transformators = list())
 ```
 
 ## Arguments
@@ -20,7 +20,23 @@ tm_merge(label = "merge-module", picks, transformators = list())
 
 - picks:
 
-  (`list` of `picks`)
+  (`list` of `picks`) Selection to be used for merging.
+
+- keep:
+
+  (`list`) Extra columns to preserve in the merged dataset. Each element
+  can be:
+
+  - A `picks` object (resolved against `data` inside `merge_srv`), e.g.
+    `picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE))`
+
+  - A `reactive` expression returning a resolved `picks` object
+
+  Kept selections only add columns: their
+  [`values()`](https://pharmaverse.github.io/teal.picks/reference/picks.md)
+  are ignored (no rows are filtered) and datasets not selected in
+  `picks` are ignored (no extra datasets are joined). Default is
+  [`list()`](https://rdrr.io/r/base/list.html) which keep nothing extra.
 
 - transformators:
 
@@ -67,6 +83,18 @@ app <- init(
               selected = "Sepal.Length"
             ),
             values()
+          )
+        )
+      ),
+      tm_merge(
+        label = "keep all columns",
+        picks = list(
+          a = picks(datasets("iris", "iris"), variables(multiple = TRUE))
+        ),
+        keep = list(
+          all = picks(
+            datasets("iris", "iris"),
+            variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE)
           )
         )
       )

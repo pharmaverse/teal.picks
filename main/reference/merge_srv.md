@@ -26,7 +26,8 @@ merge_srv(
   data,
   selectors,
   output_name = "anl",
-  join_fun = "dplyr::inner_join"
+  join_fun = "dplyr::inner_join",
+  keep = list()
 )
 ```
 
@@ -68,6 +69,22 @@ merge_srv(
   `"dplyr::inner_join"`, `"dplyr::full_join"`). Default is
   `"dplyr::inner_join"`. The function must accept `by` and `suffix`
   parameters.
+
+- keep:
+
+  (`list`) Extra columns to preserve in the merged dataset. Each element
+  can be:
+
+  - A `picks` object (resolved against `data` inside `merge_srv`), e.g.
+    `picks(datasets("ADSL", "ADSL"), variables(tidyselect::everything(), tidyselect::everything(), multiple = TRUE))`
+
+  - A `reactive` expression returning a resolved `picks` object
+
+  Kept selections only add columns: their
+  [`values()`](https://pharmaverse.github.io/teal.picks/reference/picks.md)
+  are ignored (no rows are filtered) and datasets not selected in
+  `picks` are ignored (no extra datasets are joined). Default is
+  [`list()`](https://rdrr.io/r/base/list.html) which keep nothing extra.
 
 ## Value
 
