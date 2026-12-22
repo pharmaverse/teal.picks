@@ -218,7 +218,7 @@ picks_srv.picks <- function(id, picks, data, clip_fixed = FALSE) {
         ),
         collapse = "\n"
       )
-      htmltools::tags$span(title = hover_text, tagList(badge()))
+      htmltools::tags$span(title = hover_text, class = "badge-summary", tagList(badge()))
     })
 
     Reduce(

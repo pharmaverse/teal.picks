@@ -97,3 +97,13 @@
 .fixed-picks label::before {
   content: "\200b"; /* zero-width space: forces one line, adds no visible width */
 }
+
+.badge-dropdown-label > span,
+.fixed-picks label > span {
+  display: block;
+}
+
+.badge-summary {
+  display: block;
+  width: 100%;
+}
